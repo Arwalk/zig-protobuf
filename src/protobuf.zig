@@ -8,6 +8,7 @@ pub const wkt = @import("wkt.zig");
 pub const stream = @import("stream.zig");
 pub const extension = @import("extension.zig");
 const cycles = @import("cycles.zig");
+const max_size = @import("max_size.zig");
 
 /// See `src/extension.zig`.
 pub const Extension = extension.Extension;
@@ -16,6 +17,10 @@ pub const ExtensionSet = extension.ExtensionSet;
 
 /// See `src/cycles.zig`.
 pub const hasCycle = cycles.hasCycle;
+
+/// See `src/max_size.zig`.
+pub const MaxEncodedSize = max_size.MaxEncodedSize;
+pub const maxEncodedSize = max_size.maxEncodedSize;
 
 /// Streaming pull-decoder for the generated message type `T`.
 /// See `src/stream.zig`. Generated messages also expose this as
@@ -1468,4 +1473,5 @@ test {
     _ = wkt;
     _ = extension;
     _ = cycles;
+    _ = max_size;
 }
