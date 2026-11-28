@@ -396,6 +396,11 @@ fn writeFixed(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!void {
     }
 }
 
+/// The largest `maxEncodedSize` of a submessage that `writeSubmessage` encodes
+/// in a buffer on the stack instead of an allocated one. Each level of nested
+/// submessages takes one such buffer.
+const max_stack_submessage_size = 256;
+
 /// Writes a submessage.
 /// Recursively calls encode.
 fn writeSubmessage(
@@ -403,14 +408,46 @@ fn writeSubmessage(
     allocator: std.mem.Allocator,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
-    // TODO: Better handle calculating submessage size before write, or use
-    // fixed-sized buffer.
+    const Message = switch (@typeInfo(@TypeOf(value))) {
+        .pointer => |p| p.child,
+        else => @TypeOf(value),
+    };
+    return switch (comptime maxEncodedSize(Message)) {
+        .size => |size| if (size <= max_stack_submessage_size)
+            writeSubmessageOnStack(size, writer, allocator, value)
+        else
+            writeSubmessageAllocated(writer, allocator, value),
+        .infinite => writeSubmessageAllocated(writer, allocator, value),
+    };
+}
+
+/// `writeSubmessage` for a message of at most `size` bytes, encoded in a
+/// buffer on the stack.
+fn writeSubmessageOnStack(
+    comptime size: usize,
+    writer: *std.Io.Writer,
+    allocator: std.mem.Allocator,
+    value: anytype,
+) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+    var buffer: [size]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try encode(&w, allocator, value);
+    try writeRawVarint(writer, w.end);
+    try writer.writeAll(w.buffered());
+}
+
+/// `writeSubmessage` for any message, encoded in allocated memory.
+fn writeSubmessageAllocated(
+    writer: *std.Io.Writer,
+    allocator: std.mem.Allocator,
+    value: anytype,
+) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
     var w: std.Io.Writer.Allocating = .init(allocator);
     defer w.deinit();
     try encode(&w.writer, allocator, value);
-    const size_encoded: u64 = w.written().len;
-    try writeRawVarint(writer, size_encoded);
-    try writer.writeAll(w.written());
+    const written = w.written();
+    try writeRawVarint(writer, written.len);
+    try writer.writeAll(written);
 }
 
 /// simple writing of a list of fixed-size data.
@@ -1464,6 +1501,183 @@ test "incorrect data - decode" {
     const value = decode_varint(u32, input);
 
     try std.testing.expectError(error.InvalidInput, value);
+}
+
+/// A message holding a `Sub` at field 1.
+fn Holding(comptime Sub: type) type {
+    return struct {
+        sub: ?Sub = null,
+        pub const _desc_table = .{ .sub = fd(1, .submessage) };
+
+        /// For `decode`, which frees the submessages it fails to decode.
+        pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+            deinitMessage(allocator, self);
+        }
+    };
+}
+
+const deinitMessage = deinit;
+
+test "encode: a submessage with a limit needs no allocator" {
+    var ts: wkt.Timestamp = .{ .seconds = 1, .nanos = 2 };
+    var buffer: [16]u8 = undefined;
+
+    var w: std.Io.Writer = .fixed(&buffer);
+    try encode(&w, std.testing.failing_allocator, Holding(wkt.Timestamp){ .sub = ts });
+    try std.testing.expectEqualSlices(u8, "\x0a\x04\x08\x01\x10\x02", w.buffered());
+
+    // Through a pointer.
+    w = .fixed(&buffer);
+    try encode(&w, std.testing.failing_allocator, Holding(*wkt.Timestamp){ .sub = &ts });
+    try std.testing.expectEqualSlices(u8, "\x0a\x04\x08\x01\x10\x02", w.buffered());
+
+    // Nested.
+    w = .fixed(&buffer);
+    const Inner = Holding(wkt.Timestamp);
+    try encode(&w, std.testing.failing_allocator, Holding(Inner){ .sub = .{ .sub = ts } });
+    try std.testing.expectEqualSlices(u8, "\x0a\x06\x0a\x04\x08\x01\x10\x02", w.buffered());
+}
+
+test "encode: a submessage with a limit above 256 bytes is allocated" {
+    // 29 fixed64 fields.
+    const Big = struct {
+        a: u64 = 1,
+        b: u64 = 1,
+        c: u64 = 1,
+        d: u64 = 1,
+        e: u64 = 1,
+        f: u64 = 1,
+        g: u64 = 1,
+        h: u64 = 1,
+        i: u64 = 1,
+        j: u64 = 1,
+        k: u64 = 1,
+        l: u64 = 1,
+        m: u64 = 1,
+        n: u64 = 1,
+        o: u64 = 1,
+        p: u64 = 1,
+        q: u64 = 1,
+        r: u64 = 1,
+        s: u64 = 1,
+        t: u64 = 1,
+        u: u64 = 1,
+        v: u64 = 1,
+        w: u64 = 1,
+        x: u64 = 1,
+        y: u64 = 1,
+        z: u64 = 1,
+        aa: u64 = 1,
+        ab: u64 = 1,
+        ac: u64 = 1,
+        pub const _desc_table = .{
+            .a = fd(1, .{ .scalar = .fixed64 }),
+            .b = fd(2, .{ .scalar = .fixed64 }),
+            .c = fd(3, .{ .scalar = .fixed64 }),
+            .d = fd(4, .{ .scalar = .fixed64 }),
+            .e = fd(5, .{ .scalar = .fixed64 }),
+            .f = fd(6, .{ .scalar = .fixed64 }),
+            .g = fd(7, .{ .scalar = .fixed64 }),
+            .h = fd(8, .{ .scalar = .fixed64 }),
+            .i = fd(9, .{ .scalar = .fixed64 }),
+            .j = fd(10, .{ .scalar = .fixed64 }),
+            .k = fd(11, .{ .scalar = .fixed64 }),
+            .l = fd(12, .{ .scalar = .fixed64 }),
+            .m = fd(13, .{ .scalar = .fixed64 }),
+            .n = fd(14, .{ .scalar = .fixed64 }),
+            .o = fd(15, .{ .scalar = .fixed64 }),
+            .p = fd(16, .{ .scalar = .fixed64 }),
+            .q = fd(17, .{ .scalar = .fixed64 }),
+            .r = fd(18, .{ .scalar = .fixed64 }),
+            .s = fd(19, .{ .scalar = .fixed64 }),
+            .t = fd(20, .{ .scalar = .fixed64 }),
+            .u = fd(21, .{ .scalar = .fixed64 }),
+            .v = fd(22, .{ .scalar = .fixed64 }),
+            .w = fd(23, .{ .scalar = .fixed64 }),
+            .x = fd(24, .{ .scalar = .fixed64 }),
+            .y = fd(25, .{ .scalar = .fixed64 }),
+            .z = fd(26, .{ .scalar = .fixed64 }),
+            .aa = fd(27, .{ .scalar = .fixed64 }),
+            .ab = fd(28, .{ .scalar = .fixed64 }),
+            .ac = fd(29, .{ .scalar = .fixed64 }),
+        };
+    };
+    // 15 fields with a tag of one byte, 14 of two.
+    try std.testing.expectEqual(MaxEncodedSize{ .size = 15 * 9 + 14 * 10 }, maxEncodedSize(Big));
+
+    var buffer: [300]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try std.testing.expectError(error.WriteFailed, encode(&w, std.testing.failing_allocator, Holding(Big){ .sub = .{} }));
+
+    w = .fixed(&buffer);
+    try encode(&w, std.testing.allocator, Holding(Big){ .sub = .{} });
+    try std.testing.expectEqual(1 + 2 + 275, w.end);
+}
+
+/// A message whose submessages all have a limit, one of them nested and one
+/// through a pointer.
+const Event = struct {
+    id: u64 = 0,
+    start: ?wkt.Timestamp = null,
+    took: ?*wkt.Duration = null,
+    place: ?Holding(wkt.Timestamp) = null,
+    pub const _desc_table = .{
+        .id = fd(1, .{ .scalar = .uint64 }),
+        .start = fd(2, .submessage),
+        .took = fd(3, .submessage),
+        .place = fd(4, .submessage),
+    };
+};
+
+test "encode: a message whose submessages have a limit allocates nothing" {
+    var took: wkt.Duration = .{ .seconds = 100, .nanos = 2 };
+    const event: Event = .{
+        .id = 12345,
+        .start = .{ .seconds = 1_700_000_000, .nanos = 5 },
+        .took = &took,
+        .place = .{ .sub = .{ .seconds = -1, .nanos = 7 } },
+    };
+    var counting: std.testing.FailingAllocator = .init(std.testing.allocator, .{});
+    // `Event` itself has no limit, as it holds a pointer.
+    var buffer: [128]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try encode(&w, counting.allocator(), event);
+    try std.testing.expectEqual(0, counting.allocations);
+    try std.testing.expectEqual(0, counting.allocated_bytes);
+
+    var reader: std.Io.Reader = .fixed(w.buffered());
+    var decoded = try decode(Event, &reader, std.testing.allocator);
+    defer deinit(std.testing.allocator, &decoded);
+    try std.testing.expectEqual(event.id, decoded.id);
+    try std.testing.expectEqual(event.start, decoded.start);
+    try std.testing.expectEqual(took, decoded.took.?.*);
+    try std.testing.expectEqual(event.place.?.sub, decoded.place.?.sub);
+}
+
+test "encode: a list of submessages with a limit allocates only what is written" {
+    const gpa = std.testing.allocator;
+    const Timestamps = struct {
+        list: std.ArrayList(wkt.Timestamp) = .empty,
+        pub const _desc_table = .{ .list = fd(1, .{ .repeated = .submessage }) };
+    };
+    var msg: Timestamps = .{};
+    defer msg.list.deinit(gpa);
+    for (0..1000) |i| try msg.list.append(gpa, .{ .seconds = @intCast(i), .nanos = 1 });
+
+    // The length of the encoding, from a first run.
+    var first: std.Io.Writer.Allocating = .init(gpa);
+    defer first.deinit();
+    try encode(&first.writer, gpa, msg);
+    const len = first.written().len;
+
+    // The output, made exactly that large, is the only allocation.
+    var counting: std.testing.FailingAllocator = .init(gpa, .{});
+    var out: std.Io.Writer.Allocating = try .initCapacity(counting.allocator(), len);
+    defer out.deinit();
+    try encode(&out.writer, counting.allocator(), msg);
+    try std.testing.expectEqual(len, out.written().len);
+    try std.testing.expectEqual(1, counting.allocations);
+    try std.testing.expectEqual(len, counting.allocated_bytes);
 }
 
 test {
