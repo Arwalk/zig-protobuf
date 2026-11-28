@@ -219,6 +219,29 @@ pub fn build(b: *std.Build) !void {
         }),
     };
 
+    // Uses of maxEncodedSize that must not compile, with a part of their error.
+    const max_size_errors = [_]struct { []const u8, []const u8 }{
+        .{ "size_of_infinite", "access of union field 'size' while field 'infinite' is active" },
+        .{ "not_a_message", "expected a message type, found u32" },
+        .{ "pointer", "expected a message type, found *wkt.Timestamp" },
+    };
+    for (max_size_errors) |case| {
+        const options = b.addOptions();
+        options.addOption([]const u8, "case", case[0]);
+        const object = b.addObject(.{
+            .name = b.fmt("max_size_error_{s}", .{case[0]}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/max_size_errors.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        object.root_module.addImport("protobuf", module);
+        object.root_module.addOptions("build_options", options);
+        object.expect_errors = .{ .contains = case[1] };
+        test_step.dependOn(&object.step);
+    }
+
     const convertStep = RunProtocStep.createWithGenerator(b, exe, .{
         .destination_directory = b.path("tests/.generated"),
         .source_files = &.{b.path("tests/protos_for_test/generated_in_ci.proto")},
