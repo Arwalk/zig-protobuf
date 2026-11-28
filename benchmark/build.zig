@@ -5,7 +5,6 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const zbench_module = b.dependency("zbench", .{ .target = target, .optimize = optimize }).module("zbench");
     const protobuf_dep = b.dependency("protobuf", .{ .target = target, .optimize = optimize });
 
     const benchmark_exe = b.addExecutable(.{
@@ -15,7 +14,6 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "zbench", .module = zbench_module },
                 .{ .name = "protobuf", .module = protobuf_dep.module("protobuf") },
             },
         }),
@@ -32,11 +30,16 @@ pub fn build(b: *std.Build) void {
 
     b.installArtifact(benchmark_exe);
 
+    const tests = b.addTest(.{ .root_module = benchmark_exe.root_module });
+    tests.step.dependOn(generate.step);
+    const test_step = b.step("test", "Run the tests of the benchmark harness");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+
     const run_cmd = b.addRunArtifact(benchmark_exe);
     run_cmd.addDirectoryArg(b.path("fixtures"));
     run_cmd.addPassthruArgs();
     run_cmd.step.dependOn(b.getInstallStep());
 
-    const benchmark_step = b.step("benchmark", "Run the benchmarks (with -Doptimize=fast for numbers that mean something)");
+    const benchmark_step = b.step("benchmark", "Run the benchmarks (with -Doptimize=fast for numbers that mean something; options after --, see -- --help)");
     benchmark_step.dependOn(&run_cmd.step);
 }

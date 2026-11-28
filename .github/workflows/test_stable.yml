@@ -73,7 +73,9 @@ jobs:
         with:
           version: "0.17.1"
       - run: zig build
-      - run: zig build benchmark
+      - run: zig build test
+        working-directory: benchmark
+      - run: zig build benchmark -- --quick
         working-directory: benchmark
       
   lint:
