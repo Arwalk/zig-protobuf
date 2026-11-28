@@ -128,7 +128,9 @@ fn names(dataset: []const u8, op: []const u8) ![]const u8 {
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
-    var args = init.minimal.args.iterate();
+    // `iterate` does not compile on Windows and WASI.
+    var args = try init.minimal.args.iterateAllocator(gpa);
+    defer args.deinit();
     _ = args.skip();
     const dir = args.next() orelse {
         std.debug.print("usage: benchmark <fixtures directory>\n", .{});
