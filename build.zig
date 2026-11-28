@@ -194,6 +194,14 @@ pub fn build(b: *std.Build) !void {
             }),
         }),
         b.addTest(.{
+            .name = "max_size",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/tests_max_size.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        }),
+        b.addTest(.{
             .name = "malformed_input",
             .root_module = b.createModule(.{
                 .root_source_file = b.path("tests/malformed_input.zig"),
