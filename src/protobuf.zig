@@ -405,7 +405,7 @@ const max_stack_submessage_size = 256;
 /// Recursively calls encode.
 fn writeSubmessage(
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
+    memory: anytype,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
     const Message = switch (@typeInfo(@TypeOf(value))) {
@@ -414,15 +414,20 @@ fn writeSubmessage(
     };
     const size = switch (comptime maxEncodedSize(Message)) {
         .size => |size| size,
-        .infinite => return writeSubmessageAllocated(writer, allocator, value),
+        .infinite => return writeSubmessageAllocated(writer, memory, value),
     };
+    // Inside a message encoded in a buffer of its maxEncodedSize, there is
+    // room for every submessage: only the first one needs the check.
+    if (comptime @TypeOf(memory) == InBuffer) {
+        return writeSubmessageInPlace(size, writer, value);
+    }
     if (writer.unusedCapacityLen() >= comptime max_size.varintSize(size) + size) {
-        return writeSubmessageInPlace(size, writer, allocator, value);
+        return writeSubmessageInPlace(size, writer, value);
     }
     if (comptime size > max_stack_submessage_size) {
-        return writeSubmessageAllocated(writer, allocator, value);
+        return writeSubmessageAllocated(writer, memory, value);
     }
-    return writeSubmessageOnStack(size, writer, allocator, value);
+    return writeSubmessageOnStack(size, writer, value);
 }
 
 // `writeSubmessageInPlace` and `writeSubmessageOnStack` both inline `encode`:
@@ -440,11 +445,10 @@ fn writeSubmessage(
 fn writeSubmessageInPlace(
     comptime size: usize,
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
     var w: std.Io.Writer = .fixed(writer.buffer[writer.buffer.len - size ..]);
-    try @call(.always_inline, encode, .{ &w, allocator, value });
+    try @call(.always_inline, encodeWith, .{ &w, InBuffer{}, value });
     const encoded = w.buffered();
     try writeRawVarint(writer, encoded.len);
     // Not `writeAll`: its `@memcpy` must not be given overlapping bytes.
@@ -457,12 +461,11 @@ fn writeSubmessageInPlace(
 fn writeSubmessageOnStack(
     comptime size: usize,
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
     var buffer: [size]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
-    try @call(.always_inline, encode, .{ &w, allocator, value });
+    try @call(.always_inline, encodeWith, .{ &w, InBuffer{}, value });
     try writeRawVarint(writer, w.end);
     try writer.writeAll(w.buffered());
 }
@@ -605,20 +608,20 @@ fn writeTag(writer: *std.Io.Writer, comptime field: FieldDescriptor) std.Io.Writ
 /// (as a group terminated by an EGROUP tag) depending on the field features.
 fn writeTaggedSubmessage(
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
+    memory: anytype,
     comptime field: FieldDescriptor,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
     try writeTag(writer, field);
     if (comptime field.isDelimited()) {
-        try encode(writer, allocator, value);
+        try encodeWith(writer, memory, value);
         const end_tag: wire.Tag = comptime .{
             .wire_type = .egroup,
             .field = field.field_number.?,
         };
         _ = try end_tag.encode(writer);
     } else {
-        try writeSubmessage(writer, allocator, value);
+        try writeSubmessage(writer, memory, value);
     }
 }
 
@@ -630,7 +633,7 @@ fn writeTaggedSubmessage(
 ///   require its presence to differentiate 0 from "null"
 fn writeValue(
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
+    memory: anytype,
     comptime field: FieldDescriptor,
     value_ptr: anytype,
     comptime force_append: bool,
@@ -685,22 +688,22 @@ fn writeValue(
             if (!is_default_scalar_value or force_append) {
                 // A `?*M` field holds a pointer already.
                 const message = if (comptime @typeInfo(Value) == .pointer) value_ptr.* else value_ptr;
-                try writeTaggedSubmessage(writer, allocator, field, message);
+                try writeTaggedSubmessage(writer, memory, field, message);
             }
         },
         .packed_repeated => |repeated| {
             switch (comptime repeated) {
                 .scalar => |scalar| {
                     if (comptime scalar.isFixed()) {
-                        try writePackedFixedList(writer, allocator, field, value_ptr.*);
+                        try writePackedFixedList(writer, memory, field, value_ptr.*);
                     } else if (comptime scalar.isSlice()) {
-                        try writePackedStringList(writer, allocator, field, value_ptr.*);
+                        try writePackedStringList(writer, memory, field, value_ptr.*);
                     } else {
-                        try writePackedVarintList(writer, allocator, value_ptr.*, field, scalar);
+                        try writePackedVarintList(writer, memory, value_ptr.*, field, scalar);
                     }
                 },
                 .@"enum" => {
-                    try writePackedEnumList(writer, allocator, value_ptr.*, field);
+                    try writePackedEnumList(writer, memory, value_ptr.*, field);
                 },
                 .submessage => @compileError("submessages are not suitable for `packed_list`s."),
             }
@@ -727,7 +730,7 @@ fn writeValue(
                     }
                 },
                 .submessage => {
-                    try writeSubmessageList(writer, allocator, field, value_ptr.*);
+                    try writeSubmessageList(writer, memory, field, value_ptr.*);
                 },
                 .@"enum" => {
                     for (value_ptr.items) |item| {
@@ -745,7 +748,7 @@ fn writeValue(
                 if (std.mem.eql(u8, union_field_name, active_union_tag)) {
                     try writeValue(
                         writer,
-                        allocator,
+                        memory,
                         @field(union_type._desc_table, union_field_name),
                         &@field(value_ptr.*, union_field_name),
                         force_append,
@@ -771,6 +774,20 @@ pub fn encode(
     allocator: std.mem.Allocator,
     data: anytype,
 ) (std.Io.Writer.Error || std.mem.Allocator.Error)!void {
+    return encodeWith(writer, allocator, data);
+}
+
+/// In place of an allocator, when encoding a message into a buffer of its
+/// maxEncodedSize: the buffer has room for the rest of the message, whatever
+/// its value, and a message with a limit allocates nothing.
+const InBuffer = struct {};
+
+/// `encode` with `memory`: a `std.mem.Allocator`, or `InBuffer`.
+fn encodeWith(
+    writer: *std.Io.Writer,
+    memory: anytype,
+    data: anytype,
+) (std.Io.Writer.Error || std.mem.Allocator.Error)!void {
     const Data = switch (comptime @typeInfo(@TypeOf(data))) {
         .pointer => |p| p.child,
         else => @TypeOf(data),
@@ -785,12 +802,12 @@ pub fn encode(
         if (comptime !@hasField(@TypeOf(Data._desc_table), field_name)) continue;
         if (comptime @typeInfo(Field) == .optional) {
             if (@field(msg, field_name)) |*value| {
-                try writeValue(writer, allocator, @field(Data._desc_table, field_name), value, true);
+                try writeValue(writer, memory, @field(Data._desc_table, field_name), value, true);
             }
         } else {
             const desc: FieldDescriptor = @field(Data._desc_table, field_name);
             // Required fields are always written, even when holding zero.
-            try writeValue(writer, allocator, desc, &@field(msg, field_name), desc.features.legacy_required);
+            try writeValue(writer, memory, desc, &@field(msg, field_name), desc.features.legacy_required);
         }
     }
     // Emit extensions as they were decoded or set.
