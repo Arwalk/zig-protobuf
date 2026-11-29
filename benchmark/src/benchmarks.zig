@@ -74,6 +74,8 @@ const Args = struct {
     warmup_max_ns: u64 = 15 * std.time.ns_per_s,
     round_ns: u64 = std.time.ns_per_s,
     rounds: u32 = 10,
+    /// Run each benchmark this many times, untimed (see `--runs`).
+    runs: ?u64 = null,
     datasets: std.EnumSet(Dataset) = .full,
     operations: std.EnumSet(Operation) = .full,
     strategies: std.EnumSet(Strategy) = .full,
@@ -92,6 +94,8 @@ const usage =
     \\  --round-seconds F        the length of a timed round (default 1)
     \\  --rounds N               the number of timed rounds (default 10)
     \\  --quick                  0.2 s of warm-up and 2 rounds of 0.2 s, for a check
+    \\  --runs N                 run each benchmark N times, untimed, and print nothing:
+    \\                           for counting instructions (see instructions.sh)
     \\
 ;
 
@@ -130,6 +134,8 @@ fn parseArgs(init: std.process.Init) !Args {
             args.warmup_max_ns = parseSeconds(arg, value);
         } else if (std.mem.eql(u8, arg, "--round-seconds")) {
             args.round_ns = parseSeconds(arg, value);
+        } else if (std.mem.eql(u8, arg, "--runs")) {
+            args.runs = std.fmt.parseInt(u64, value, 10) catch fail("bad --runs {s}", .{value});
         } else if (std.mem.eql(u8, arg, "--rounds")) {
             args.rounds = std.fmt.parseInt(u32, value, 10) catch fail("bad --rounds {s}", .{value});
             if (args.rounds == 0) fail("--rounds must be at least 1", .{});
@@ -390,6 +396,7 @@ fn countAllocations(comptime T: type, fixture: *const Fixture(T), operation: Ope
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const args = try parseArgs(init);
+    if (args.runs) |runs| return runUntimed(io, args, runs);
     if (builtin.mode == .debug) {
         std.debug.print("warning: a Debug build; use -Doptimize=fast for numbers that mean something\n\n", .{});
     }
@@ -448,6 +455,29 @@ pub fn main(init: std.process.Init) !void {
 
     try out.print("\nAllocations of one run with the general purpose allocator:\n{s}", .{allocation_lines.items});
     try out.flush();
+    std.mem.doNotOptimizeAway(sink);
+}
+
+/// `--runs`: each selected benchmark `runs` times, with no clock, warm-up or
+/// output, so that two counts of instructions differ only by the runs.
+fn runUntimed(io: Io, args: Args, runs: u64) !void {
+    inline for (datasets) |dataset| {
+        const name, const T = dataset;
+        if (args.datasets.contains(@field(Dataset, name))) {
+            const fixture: Fixture(T) = if (comptime T == nested.Frame) try .fromMessage(nestedFrame()) else try .load(io, args.fixtures, name);
+            inline for (comptime std.enums.values(Operation)) |operation| {
+                if (args.operations.contains(operation)) {
+                    inline for (comptime std.enums.values(Strategy)) |strategy| {
+                        if (args.strategies.contains(strategy)) {
+                            var runner: Run(T, operation, strategy) = .{ .fixture = &fixture, .scratch = .init() };
+                            defer runner.scratch.deinit();
+                            for (0..runs) |_| runner.run();
+                        }
+                    }
+                }
+            }
+        }
+    }
     std.mem.doNotOptimizeAway(sink);
 }
 
