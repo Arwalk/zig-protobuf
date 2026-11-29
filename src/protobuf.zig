@@ -413,27 +413,45 @@ fn writeSubmessage(
         else => @TypeOf(value),
     };
     return switch (comptime maxEncodedSize(Message)) {
-        .size => |size| if (size <= max_stack_submessage_size)
-            writeSubmessageOnStack(size, writer, allocator, value)
-        else
-            writeSubmessageAllocated(writer, allocator, value),
+        .size => |size| writeSubmessageBounded(size, writer, allocator, value),
         .infinite => writeSubmessageAllocated(writer, allocator, value),
     };
 }
 
-/// `writeSubmessage` for a message of at most `size` bytes, encoded in a
-/// buffer on the stack.
-fn writeSubmessageOnStack(
+/// `writeSubmessage` for a message of at most `size` bytes. It is encoded in a
+/// scratch space, then written behind its length:
+/// - when the buffer of `writer` has room for the length and `size` bytes, in
+///   its last `size` bytes. The length takes at most as many bytes as the
+///   varint of `size`, so the message never moves up, and the move is done in
+///   place. The bytes of the buffer after the message keep what was encoded
+///   there;
+/// - otherwise, in a buffer on the stack, up to `max_stack_submessage_size`;
+/// - otherwise, in allocated memory.
+///
+/// One call of `encode` serves the first two: with one more, the compiler no
+/// longer inlines it, and a small message takes 16 % more instructions.
+fn writeSubmessageBounded(
     comptime size: usize,
     writer: *std.Io.Writer,
     allocator: std.mem.Allocator,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
-    var buffer: [size]u8 = undefined;
-    var w: std.Io.Writer = .fixed(&buffer);
+    const in_place = writer.unusedCapacityLen() >= comptime max_size.varintSize(size) + size;
+    if (comptime size > max_stack_submessage_size) {
+        if (!in_place) return writeSubmessageAllocated(writer, allocator, value);
+    }
+    var stack: [if (size <= max_stack_submessage_size) size else 0]u8 = undefined;
+    var w: std.Io.Writer = .fixed(if (in_place) writer.buffer[writer.buffer.len - size ..] else &stack);
     try encode(&w, allocator, value);
-    try writeRawVarint(writer, w.end);
-    try writer.writeAll(w.buffered());
+    const encoded = w.buffered();
+    try writeRawVarint(writer, encoded.len);
+    if (in_place) {
+        // Not `writeAll`: its `@memcpy` must not be given overlapping bytes.
+        @memmove(writer.buffer[writer.end..][0..encoded.len], encoded);
+        writer.end += encoded.len;
+    } else {
+        try writer.writeAll(encoded);
+    }
 }
 
 /// `writeSubmessage` for any message, encoded in allocated memory.
@@ -1538,80 +1556,107 @@ test "encode: a submessage with a limit needs no allocator" {
     try std.testing.expectEqualSlices(u8, "\x0a\x06\x0a\x04\x08\x01\x10\x02", w.buffered());
 }
 
-test "encode: a submessage with a limit above 256 bytes is allocated" {
-    // 29 fixed64 fields.
-    const Big = struct {
-        a: u64 = 1,
-        b: u64 = 1,
-        c: u64 = 1,
-        d: u64 = 1,
-        e: u64 = 1,
-        f: u64 = 1,
-        g: u64 = 1,
-        h: u64 = 1,
-        i: u64 = 1,
-        j: u64 = 1,
-        k: u64 = 1,
-        l: u64 = 1,
-        m: u64 = 1,
-        n: u64 = 1,
-        o: u64 = 1,
-        p: u64 = 1,
-        q: u64 = 1,
-        r: u64 = 1,
-        s: u64 = 1,
-        t: u64 = 1,
-        u: u64 = 1,
-        v: u64 = 1,
-        w: u64 = 1,
-        x: u64 = 1,
-        y: u64 = 1,
-        z: u64 = 1,
-        aa: u64 = 1,
-        ab: u64 = 1,
-        ac: u64 = 1,
-        pub const _desc_table = .{
-            .a = fd(1, .{ .scalar = .fixed64 }),
-            .b = fd(2, .{ .scalar = .fixed64 }),
-            .c = fd(3, .{ .scalar = .fixed64 }),
-            .d = fd(4, .{ .scalar = .fixed64 }),
-            .e = fd(5, .{ .scalar = .fixed64 }),
-            .f = fd(6, .{ .scalar = .fixed64 }),
-            .g = fd(7, .{ .scalar = .fixed64 }),
-            .h = fd(8, .{ .scalar = .fixed64 }),
-            .i = fd(9, .{ .scalar = .fixed64 }),
-            .j = fd(10, .{ .scalar = .fixed64 }),
-            .k = fd(11, .{ .scalar = .fixed64 }),
-            .l = fd(12, .{ .scalar = .fixed64 }),
-            .m = fd(13, .{ .scalar = .fixed64 }),
-            .n = fd(14, .{ .scalar = .fixed64 }),
-            .o = fd(15, .{ .scalar = .fixed64 }),
-            .p = fd(16, .{ .scalar = .fixed64 }),
-            .q = fd(17, .{ .scalar = .fixed64 }),
-            .r = fd(18, .{ .scalar = .fixed64 }),
-            .s = fd(19, .{ .scalar = .fixed64 }),
-            .t = fd(20, .{ .scalar = .fixed64 }),
-            .u = fd(21, .{ .scalar = .fixed64 }),
-            .v = fd(22, .{ .scalar = .fixed64 }),
-            .w = fd(23, .{ .scalar = .fixed64 }),
-            .x = fd(24, .{ .scalar = .fixed64 }),
-            .y = fd(25, .{ .scalar = .fixed64 }),
-            .z = fd(26, .{ .scalar = .fixed64 }),
-            .aa = fd(27, .{ .scalar = .fixed64 }),
-            .ab = fd(28, .{ .scalar = .fixed64 }),
-            .ac = fd(29, .{ .scalar = .fixed64 }),
-        };
+/// A message of 29 fixed64 fields, all written: 275 bytes, its limit.
+const Big = struct {
+    a: u64 = 1,
+    b: u64 = 1,
+    c: u64 = 1,
+    d: u64 = 1,
+    e: u64 = 1,
+    f: u64 = 1,
+    g: u64 = 1,
+    h: u64 = 1,
+    i: u64 = 1,
+    j: u64 = 1,
+    k: u64 = 1,
+    l: u64 = 1,
+    m: u64 = 1,
+    n: u64 = 1,
+    o: u64 = 1,
+    p: u64 = 1,
+    q: u64 = 1,
+    r: u64 = 1,
+    s: u64 = 1,
+    t: u64 = 1,
+    u: u64 = 1,
+    v: u64 = 1,
+    w: u64 = 1,
+    x: u64 = 1,
+    y: u64 = 1,
+    z: u64 = 1,
+    aa: u64 = 1,
+    ab: u64 = 1,
+    ac: u64 = 1,
+    pub const _desc_table = .{
+        .a = fd(1, .{ .scalar = .fixed64 }),
+        .b = fd(2, .{ .scalar = .fixed64 }),
+        .c = fd(3, .{ .scalar = .fixed64 }),
+        .d = fd(4, .{ .scalar = .fixed64 }),
+        .e = fd(5, .{ .scalar = .fixed64 }),
+        .f = fd(6, .{ .scalar = .fixed64 }),
+        .g = fd(7, .{ .scalar = .fixed64 }),
+        .h = fd(8, .{ .scalar = .fixed64 }),
+        .i = fd(9, .{ .scalar = .fixed64 }),
+        .j = fd(10, .{ .scalar = .fixed64 }),
+        .k = fd(11, .{ .scalar = .fixed64 }),
+        .l = fd(12, .{ .scalar = .fixed64 }),
+        .m = fd(13, .{ .scalar = .fixed64 }),
+        .n = fd(14, .{ .scalar = .fixed64 }),
+        .o = fd(15, .{ .scalar = .fixed64 }),
+        .p = fd(16, .{ .scalar = .fixed64 }),
+        .q = fd(17, .{ .scalar = .fixed64 }),
+        .r = fd(18, .{ .scalar = .fixed64 }),
+        .s = fd(19, .{ .scalar = .fixed64 }),
+        .t = fd(20, .{ .scalar = .fixed64 }),
+        .u = fd(21, .{ .scalar = .fixed64 }),
+        .v = fd(22, .{ .scalar = .fixed64 }),
+        .w = fd(23, .{ .scalar = .fixed64 }),
+        .x = fd(24, .{ .scalar = .fixed64 }),
+        .y = fd(25, .{ .scalar = .fixed64 }),
+        .z = fd(26, .{ .scalar = .fixed64 }),
+        .aa = fd(27, .{ .scalar = .fixed64 }),
+        .ab = fd(28, .{ .scalar = .fixed64 }),
+        .ac = fd(29, .{ .scalar = .fixed64 }),
     };
+};
+
+test "encode: a writer with room for a submessage holds its encoding" {
     // 15 fields with a tag of one byte, 14 of two.
     try std.testing.expectEqual(MaxEncodedSize{ .size = 15 * 9 + 14 * 10 }, maxEncodedSize(Big));
+    const Nested = Holding(Holding(Holding(Big)));
+    const nested: Nested = .{ .sub = .{ .sub = .{ .sub = .{} } } };
+    const ts: Holding(wkt.Timestamp) = .{ .sub = .{ .seconds = 1, .nanos = 2 } };
 
-    var buffer: [300]u8 = undefined;
+    var expected: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer expected.deinit();
+    inline for (.{ Holding(Big){ .sub = .{} }, nested, ts }) |msg| {
+        expected.clearRetainingCapacity();
+        try encode(&expected.writer, std.testing.allocator, msg);
+        // A buffer of the limit of the message, with no allocator: every
+        // submessage is encoded at the end of the buffer, then moved.
+        var buffer: [maxEncodedSize(@TypeOf(msg)).size]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buffer);
+        try encode(&w, std.testing.failing_allocator, msg);
+        try std.testing.expectEqualSlices(u8, expected.written(), w.buffered());
+    }
+}
+
+test "encode: a writer one byte too small for a submessage and its length" {
+    // After the tag, room for the 275 bytes of `Big` but not for its length
+    // too: it is encoded in allocated memory, and the writer is then full.
+    var buffer: [maxEncodedSize(Holding(Big)).size - 1]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
-    try std.testing.expectError(error.WriteFailed, encode(&w, std.testing.failing_allocator, Holding(Big){ .sub = .{} }));
+    try std.testing.expectError(error.WriteFailed, encode(&w, std.testing.allocator, Holding(Big){ .sub = .{} }));
+}
 
-    w = .fixed(&buffer);
-    try encode(&w, std.testing.allocator, Holding(Big){ .sub = .{} });
-    try std.testing.expectEqual(1 + 2 + 275, w.end);
+test "encode: a writer without room for a submessage above 256 bytes allocates for it" {
+    var buffer: [16]u8 = undefined;
+    var w: std.Io.Writer.Discarding = .init(&buffer);
+    try std.testing.expectError(error.WriteFailed, encode(&w.writer, std.testing.failing_allocator, Holding(Big){ .sub = .{} }));
+
+    w = .init(&buffer);
+    try encode(&w.writer, std.testing.allocator, Holding(Big){ .sub = .{} });
+    try std.testing.expectEqual(1 + 2 + 275, w.fullCount());
 }
 
 /// A message whose submessages all have a limit, one of them nested and one
