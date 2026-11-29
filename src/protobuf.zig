@@ -412,46 +412,59 @@ fn writeSubmessage(
         .pointer => |p| p.child,
         else => @TypeOf(value),
     };
-    return switch (comptime maxEncodedSize(Message)) {
-        .size => |size| writeSubmessageBounded(size, writer, allocator, value),
-        .infinite => writeSubmessageAllocated(writer, allocator, value),
+    const size = switch (comptime maxEncodedSize(Message)) {
+        .size => |size| size,
+        .infinite => return writeSubmessageAllocated(writer, allocator, value),
     };
+    if (writer.unusedCapacityLen() >= comptime max_size.varintSize(size) + size) {
+        return writeSubmessageInPlace(size, writer, allocator, value);
+    }
+    if (comptime size > max_stack_submessage_size) {
+        return writeSubmessageAllocated(writer, allocator, value);
+    }
+    return writeSubmessageOnStack(size, writer, allocator, value);
 }
 
-/// `writeSubmessage` for a message of at most `size` bytes. It is encoded in a
-/// scratch space, then written behind its length:
-/// - when the buffer of `writer` has room for the length and `size` bytes, in
-///   its last `size` bytes. The length takes at most as many bytes as the
-///   varint of `size`, so the message never moves up, and the move is done in
-///   place. The bytes of the buffer after the message keep what was encoded
-///   there;
-/// - otherwise, in a buffer on the stack, up to `max_stack_submessage_size`;
-/// - otherwise, in allocated memory.
+// `writeSubmessageInPlace` and `writeSubmessageOnStack` both inline `encode`:
+// with a call from each, the compiler inlines it in neither, and a small
+// message takes 18 % more instructions. A message with a limit is never
+// recursive, so the inlining ends.
+
+/// `writeSubmessage` for a message of at most `size` bytes, when the buffer of
+/// `writer` has room for its length and `size` bytes: the message is encoded in
+/// the last `size` bytes of the buffer, then moved down behind its length.
 ///
-/// One call of `encode` serves the first two: with one more, the compiler no
-/// longer inlines it, and a small message takes 16 % more instructions.
-fn writeSubmessageBounded(
+/// The length takes at most as many bytes as the varint of `size`, so the
+/// message never moves up, and the move is done in place. The bytes of the
+/// buffer after the message keep what was encoded there.
+fn writeSubmessageInPlace(
     comptime size: usize,
     writer: *std.Io.Writer,
     allocator: std.mem.Allocator,
     value: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
-    const in_place = writer.unusedCapacityLen() >= comptime max_size.varintSize(size) + size;
-    if (comptime size > max_stack_submessage_size) {
-        if (!in_place) return writeSubmessageAllocated(writer, allocator, value);
-    }
-    var stack: [if (size <= max_stack_submessage_size) size else 0]u8 = undefined;
-    var w: std.Io.Writer = .fixed(if (in_place) writer.buffer[writer.buffer.len - size ..] else &stack);
-    try encode(&w, allocator, value);
+    var w: std.Io.Writer = .fixed(writer.buffer[writer.buffer.len - size ..]);
+    try @call(.always_inline, encode, .{ &w, allocator, value });
     const encoded = w.buffered();
     try writeRawVarint(writer, encoded.len);
-    if (in_place) {
-        // Not `writeAll`: its `@memcpy` must not be given overlapping bytes.
-        @memmove(writer.buffer[writer.end..][0..encoded.len], encoded);
-        writer.end += encoded.len;
-    } else {
-        try writer.writeAll(encoded);
-    }
+    // Not `writeAll`: its `@memcpy` must not be given overlapping bytes.
+    @memmove(writer.buffer[writer.end..][0..encoded.len], encoded);
+    writer.end += encoded.len;
+}
+
+/// `writeSubmessage` for a message of at most `size` bytes, encoded in a
+/// buffer on the stack.
+fn writeSubmessageOnStack(
+    comptime size: usize,
+    writer: *std.Io.Writer,
+    allocator: std.mem.Allocator,
+    value: anytype,
+) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+    var buffer: [size]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try @call(.always_inline, encode, .{ &w, allocator, value });
+    try writeRawVarint(writer, w.end);
+    try writer.writeAll(w.buffered());
 }
 
 /// `writeSubmessage` for any message, encoded in allocated memory.
