@@ -561,7 +561,7 @@ fn writeSubmessageList(
     comptime field: FieldDescriptor,
     value_list: anytype,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
-    for (value_list.items) |item| {
+    for (value_list.items) |*item| {
         try writeTaggedSubmessage(writer, allocator, field, item);
     }
 }
@@ -632,16 +632,19 @@ fn writeValue(
     writer: *std.Io.Writer,
     allocator: std.mem.Allocator,
     comptime field: FieldDescriptor,
-    value: anytype,
+    value_ptr: anytype,
     comptime force_append: bool,
 ) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+    // Scalars are copied; messages and unions are read through `value_ptr`.
+    const Value = @TypeOf(value_ptr.*);
+    const value = if (comptime isScalarValue(Value)) value_ptr.* else {};
 
     // TODO: review semantics of default-value in regards to wire protocol
-    const is_default_scalar_value = switch (@typeInfo(@TypeOf(value))) {
-        .optional => value == null,
+    const is_default_scalar_value = switch (@typeInfo(Value)) {
+        .optional => value_ptr.* == null,
         // The default of an enum is its first value, which is zero for open enums.
-        .@"enum" => value == comptime enumDefault(@TypeOf(value)),
-        else => switch (@TypeOf(value)) {
+        .@"enum" => value == comptime enumDefault(Value),
+        else => switch (Value) {
             bool => value == false,
             i32, u32, i64, u64 => value == 0,
             // Only positive zero is the default: negative zero is written.
@@ -680,22 +683,24 @@ fn writeValue(
         },
         .submessage => {
             if (!is_default_scalar_value or force_append) {
-                try writeTaggedSubmessage(writer, allocator, field, value);
+                // A `?*M` field holds a pointer already.
+                const message = if (comptime @typeInfo(Value) == .pointer) value_ptr.* else value_ptr;
+                try writeTaggedSubmessage(writer, allocator, field, message);
             }
         },
         .packed_repeated => |repeated| {
             switch (comptime repeated) {
                 .scalar => |scalar| {
                     if (comptime scalar.isFixed()) {
-                        try writePackedFixedList(writer, allocator, field, value);
+                        try writePackedFixedList(writer, allocator, field, value_ptr.*);
                     } else if (comptime scalar.isSlice()) {
-                        try writePackedStringList(writer, allocator, field, value);
+                        try writePackedStringList(writer, allocator, field, value_ptr.*);
                     } else {
-                        try writePackedVarintList(writer, allocator, value, field, scalar);
+                        try writePackedVarintList(writer, allocator, value_ptr.*, field, scalar);
                     }
                 },
                 .@"enum" => {
-                    try writePackedEnumList(writer, allocator, value, field);
+                    try writePackedEnumList(writer, allocator, value_ptr.*, field);
                 },
                 .submessage => @compileError("submessages are not suitable for `packed_list`s."),
             }
@@ -704,28 +709,28 @@ fn writeValue(
             switch (comptime repeated) {
                 .scalar => |scalar| {
                     if (comptime scalar.isFixed()) {
-                        for (value.items) |item| {
+                        for (value_ptr.items) |item| {
                             try writeTag(writer, field);
                             try writeFixed(writer, item);
                         }
                     } else if (comptime scalar.isSlice()) {
-                        for (value.items) |item| {
+                        for (value_ptr.items) |item| {
                             try writeTag(writer, field);
                             try writeRawVarint(writer, item.len);
                             try writer.writeAll(item);
                         }
                     } else {
-                        for (value.items) |item| {
+                        for (value_ptr.items) |item| {
                             try writeTag(writer, field);
                             try writeVarint(writer, item, scalar);
                         }
                     }
                 },
                 .submessage => {
-                    try writeSubmessageList(writer, allocator, field, value);
+                    try writeSubmessageList(writer, allocator, field, value_ptr.*);
                 },
                 .@"enum" => {
-                    for (value.items) |item| {
+                    for (value_ptr.items) |item| {
                         try writeTag(writer, field);
                         try writeRawVarint(writer, @bitCast(@as(i64, @backingInt(item))));
                     }
@@ -734,7 +739,7 @@ fn writeValue(
         },
         .oneof => |union_type| {
             // iterate over union tags until one matches `active_union_tag` and then use the comptime information to append the value
-            const active_union_tag = @tagName(value);
+            const active_union_tag = @tagName(value_ptr.*);
             const union_info = @typeInfo(@TypeOf(union_type._desc_table)).@"struct";
             inline for (union_info.field_names) |union_field_name| {
                 if (std.mem.eql(u8, union_field_name, active_union_tag)) {
@@ -742,13 +747,22 @@ fn writeValue(
                         writer,
                         allocator,
                         @field(union_type._desc_table, union_field_name),
-                        @field(value, union_field_name),
+                        &@field(value_ptr.*, union_field_name),
                         force_append,
                     );
                 }
             }
         },
     }
+}
+
+/// Whether `writeValue` copies a value of type `V`: anything but a message,
+/// a union or a list, which are read through a pointer.
+fn isScalarValue(comptime V: type) bool {
+    return switch (@typeInfo(V)) {
+        .@"struct", .@"union", .optional => false,
+        else => true,
+    };
 }
 
 /// Public encoding function, meant to be embedded in generated structs
@@ -763,20 +777,20 @@ pub fn encode(
     };
     @setEvalBranchQuota(comptime evalBranchQuotaFor(Data));
 
+    // The message is read through a pointer, so that it is never copied.
+    const msg: *const Data = if (comptime @typeInfo(@TypeOf(data)) == .pointer) data else &data;
     const data_info = @typeInfo(Data).@"struct";
     inline for (data_info.field_names, data_info.field_types) |field_name, Field| {
         // Skip fields not present in _desc_table (e.g. _unknown_fields).
         if (comptime !@hasField(@TypeOf(Data._desc_table), field_name)) continue;
         if (comptime @typeInfo(Field) == .optional) {
-            const temp = data;
-            if (@field(temp, field_name)) |value| {
+            if (@field(msg, field_name)) |*value| {
                 try writeValue(writer, allocator, @field(Data._desc_table, field_name), value, true);
             }
         } else {
-            const value = data;
             const desc: FieldDescriptor = @field(Data._desc_table, field_name);
             // Required fields are always written, even when holding zero.
-            try writeValue(writer, allocator, desc, @field(value, field_name), desc.features.legacy_required);
+            try writeValue(writer, allocator, desc, &@field(msg, field_name), desc.features.legacy_required);
         }
     }
     // Emit extensions as they were decoded or set.
