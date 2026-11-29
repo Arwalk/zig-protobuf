@@ -1,7 +1,9 @@
 //! Encoding and decoding benchmarks over the schema and fixtures of
 //! https://github.com/Arwalk/proto-benchmarks (`proto/bench.proto`,
 //! `fixtures/*.bin`): a small flat message, a medium "business document" and
-//! a large "telemetry batch".
+//! a large "telemetry batch". A fourth dataset, `nested`, is not theirs: a
+//! frame of submessages nested four deep whose encoded size has a limit
+//! (`proto/nested.proto`), built in code.
 //!
 //! The measurement is that of the proto-benchmarks harnesses (its
 //! `docs/HARNESS.md`): runs are timed in batches of at least 10 ms, after a
@@ -16,6 +18,7 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const protobuf = @import("protobuf");
 const bench = @import("./generated/bench.pb.zig");
+const nested = @import("./generated/nested.pb.zig");
 const stats = @import("stats.zig");
 
 /// The allocator of the harness, and of the `gpa` strategy.
@@ -41,12 +44,19 @@ const Strategy = enum {
 /// they are used.
 const fixed_capacity: usize = 128 << 20;
 
-const Operation = enum { encode, decode };
+const Operation = enum {
+    /// Into a new allocated buffer.
+    encode,
+    /// Into a buffer of the encoded length, allocated once.
+    encode_buffer,
+    decode,
+};
 
 const datasets = .{
     .{ "small", bench.SmallMessage },
     .{ "medium", bench.MediumMessage },
     .{ "large", bench.LargeMessage },
+    .{ "nested", nested.Frame },
 };
 
 /// A calibrated batch takes at least this long, so that reading the clock
@@ -69,13 +79,13 @@ const Args = struct {
     strategies: std.EnumSet(Strategy) = .full,
 };
 
-const Dataset = enum { small, medium, large };
+const Dataset = enum { small, medium, large, nested };
 
 const usage =
     \\usage: benchmark <fixtures directory> [options]
     \\
-    \\  --datasets a,b           of small,medium,large (default: all)
-    \\  --operations a,b         of encode,decode (default: all)
+    \\  --datasets a,b           of small,medium,large,nested (default: all)
+    \\  --operations a,b         of encode,encode_buffer,decode (default: all)
     \\  --strategies a,b         of gpa,arena,fixed (default: all)
     \\  --warmup-seconds F       the least warm-up of each benchmark (default 3)
     \\  --warmup-max-seconds F   the most warm-up, when the speed is not steady (default 15)
@@ -219,6 +229,11 @@ fn Run(comptime T: type, comptime operation: Operation, comptime strategy: Strat
                     self.fixture.msg.encode(&w.writer, a) catch @panic("encode failed");
                     sink +%= w.written().len;
                 },
+                .encode_buffer => {
+                    var w: Io.Writer = .fixed(self.fixture.buffer);
+                    self.fixture.msg.encode(&w, a) catch @panic("encode failed");
+                    sink +%= w.end;
+                },
                 .decode => {
                     var reader: Io.Reader = .fixed(self.fixture.bytes);
                     var msg = T.decode(&reader, a) catch @panic("decode failed");
@@ -236,6 +251,7 @@ fn scalar(msg: anytype) u64 {
         bench.SmallMessage => @bitCast(@as(i64, msg.id)),
         bench.MediumMessage => @bitCast(msg.created_at),
         bench.LargeMessage => msg.source.len,
+        nested.Frame => msg.id,
         else => @compileError("unknown message"),
     };
 }
@@ -295,11 +311,13 @@ fn measure(io: Io, args: Args, runner: anytype) !Measured {
     return .{ .batch = batch, .rounds = rounds, .warmup_ns = warmup_ns, .steady = steady };
 }
 
-/// The bytes of a fixture, and the message they decode to.
+/// The bytes of a fixture, the message they decode to, and a buffer of their
+/// length for `encode_buffer`.
 fn Fixture(comptime T: type) type {
     return struct {
         bytes: []const u8,
         msg: T,
+        buffer: []u8,
 
         /// Reads `<dir>/<name>.bin` at run time, so that the compiler cannot
         /// fold the data into the benchmarks, and checks that the message
@@ -317,9 +335,33 @@ fn Fixture(comptime T: type) type {
                 std.debug.print("{s}: {d} bytes, encoded back to {d}\n", .{ path, bytes.len, w.written().len });
                 return error.FixtureMismatch;
             }
-            return .{ .bytes = bytes, .msg = msg };
+            return .{ .bytes = bytes, .msg = msg, .buffer = try gpa.alloc(u8, bytes.len) };
+        }
+
+        /// The fixture of `msg`, encoded.
+        fn fromMessage(msg: T) !@This() {
+            var w: Io.Writer.Allocating = .init(gpa);
+            try msg.encode(&w.writer, gpa);
+            const bytes = try w.toOwnedSlice();
+            return .{ .bytes = bytes, .msg = msg, .buffer = try gpa.alloc(u8, bytes.len) };
         }
     };
+}
+
+/// The `nested` dataset: every field set, so that it encodes to its maximum
+/// size. Its values come from a variable that the compiler cannot see through,
+/// so that it cannot fold them into the benchmarks.
+fn nestedFrame() nested.Frame {
+    var seed: f32 = 1.25;
+    std.mem.doNotOptimizeAway(&seed);
+    const v: nested.Vec3 = .{ .x = seed, .y = seed * 2, .z = seed * 3 };
+    const q: nested.Quat = .{ .w = seed, .x = -seed, .y = seed / 2, .z = seed * 4 };
+    const state: nested.State = .{
+        .timestamp = @as(u64, @intFromFloat(seed * 1e12)),
+        .pose = .{ .position = v, .orientation = q },
+        .twist = .{ .linear = v, .angular = .{ .x = -seed, .y = seed, .z = -seed } },
+    };
+    return .{ .id = @intFromFloat(seed * 100), .current = state, .previous = state, .predicted = state };
 }
 
 /// The allocations of one `gpa` run of each operation, counted exactly.
@@ -331,6 +373,10 @@ fn countAllocations(comptime T: type, fixture: *const Fixture(T), operation: Ope
             var w: Io.Writer.Allocating = .init(a);
             defer w.deinit();
             fixture.msg.encode(&w.writer, a) catch @panic("encode failed");
+        },
+        .encode_buffer => {
+            var w: Io.Writer = .fixed(fixture.buffer);
+            fixture.msg.encode(&w, a) catch @panic("encode failed");
         },
         .decode => {
             var reader: Io.Reader = .fixed(fixture.bytes);
@@ -351,7 +397,7 @@ pub fn main(init: std.process.Init) !void {
     var out_buffer: [4096]u8 = undefined;
     var out_file = Io.File.stdout().writer(io, &out_buffer);
     const out = &out_file.interface;
-    try out.print("{s:<7} {s:<7} {s:<6} {s:>13} {s:>13} {s:>13} {s:>6} {s:>9} {s:>8}  {s}\n", .{
+    try out.print("{s:<7} {s:<13} {s:<6} {s:>13} {s:>13} {s:>13} {s:>6} {s:>9} {s:>8}  {s}\n", .{
         "dataset", "op", "memory", "median ns/op", "min ns/op", "max ns/op", "cv", "MB/s", "batch", "warm-up",
     });
     try out.flush();
@@ -361,7 +407,7 @@ pub fn main(init: std.process.Init) !void {
     inline for (datasets) |dataset| {
         const name, const T = dataset;
         if (args.datasets.contains(@field(Dataset, name))) {
-            const fixture: Fixture(T) = try .load(io, args.fixtures, name);
+            const fixture: Fixture(T) = if (comptime T == nested.Frame) try .fromMessage(nestedFrame()) else try .load(io, args.fixtures, name);
             inline for (comptime std.enums.values(Operation)) |operation| {
                 if (args.operations.contains(operation)) {
                     inline for (comptime std.enums.values(Strategy)) |strategy| {
@@ -374,7 +420,7 @@ pub fn main(init: std.process.Init) !void {
                             defer gpa.free(times);
                             const s = stats.summarize(m.rounds, times);
                             const mb_per_s = @as(f64, @floatFromInt(fixture.bytes.len)) / s.median_ns * 1e3;
-                            try out.print("{s:<7} {s:<7} {s:<6} {d:>13.1} {d:>13.1} {d:>13.1} {d:>5.1}% {d:>9.1} {d:>8}  {d:.1} s{s}\n", .{
+                            try out.print("{s:<7} {s:<13} {s:<6} {d:>13.1} {d:>13.1} {d:>13.1} {d:>5.1}% {d:>9.1} {d:>8}  {d:.1} s{s}\n", .{
                                 name,
                                 @tagName(operation),
                                 @tagName(strategy),
@@ -388,13 +434,13 @@ pub fn main(init: std.process.Init) !void {
                                 if (m.steady) "" else ", not steady",
                             });
                             if (strategy == .fixed) {
-                                try out.print("{s:<7} {s:<7} {s:<6} peak {d} bytes of the slab\n", .{ name, @tagName(operation), @tagName(strategy), runner.scratch.peak });
+                                try out.print("{s:<7} {s:<13} {s:<6} peak {d} bytes of the slab\n", .{ name, @tagName(operation), @tagName(strategy), runner.scratch.peak });
                             }
                             try out.flush();
                         }
                     }
                     const count, const bytes = countAllocations(T, &fixture, operation);
-                    try allocation_lines.print(gpa, "{s:<7} {s:<7} {d:>8} allocations {d:>10} bytes\n", .{ name, @tagName(operation), count, bytes });
+                    try allocation_lines.print(gpa, "{s:<7} {s:<13} {d:>8} allocations {d:>10} bytes\n", .{ name, @tagName(operation), count, bytes });
                 }
             }
         }

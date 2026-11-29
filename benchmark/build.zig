@@ -19,11 +19,12 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    // The schema and fixtures of https://github.com/Arwalk/proto-benchmarks.
+    // The schema and fixtures of https://github.com/Arwalk/proto-benchmarks,
+    // and a schema of nested submessages with a limit.
     const generate = protobuf.RunProtocStep.create(b, target, .{
         .destination_directory = b.path("src/generated"),
         .generator = protobuf_dep.artifact("protoc-gen-zig"),
-        .source_files = &.{b.path("proto/bench.proto")},
+        .source_files = &.{ b.path("proto/bench.proto"), b.path("proto/nested.proto") },
         .include_directories = &.{b.path("proto")},
     });
     benchmark_exe.step.dependOn(generate.step);

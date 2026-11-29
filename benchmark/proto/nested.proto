@@ -1,0 +1,44 @@
+// Nested submessages whose encoded size has a limit: a robot state frame.
+// Not part of proto-benchmarks. Every field has a fixed width (float,
+// fixed32, fixed64), so a message with every field set to a non-zero value
+// encodes to exactly its maximum size, whatever the values.
+syntax = "proto3";
+
+package nested;
+
+message Vec3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message Quat {
+  float w = 1;
+  float x = 2;
+  float y = 3;
+  float z = 4;
+}
+
+message Pose {
+  Vec3 position = 1;
+  Quat orientation = 2;
+}
+
+message Twist {
+  Vec3 linear = 1;
+  Vec3 angular = 2;
+}
+
+message State {
+  fixed64 timestamp = 1;
+  Pose pose = 2;
+  Twist twist = 3;
+}
+
+// Three states of four levels each: 269 bytes.
+message Frame {
+  fixed32 id = 1;
+  State current = 2;
+  State previous = 3;
+  State predicted = 4;
+}
