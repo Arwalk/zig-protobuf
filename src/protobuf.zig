@@ -316,14 +316,33 @@ fn countFields(comptime T: type) usize {
 
 /// Writes an unsigned varint value.
 /// Awaits a u64 value as it's the biggest unsigned varint possible,
-// so anything can be cast to it by definition
-fn writeRawVarint(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!void {
-    var copy = value;
-    while (copy > 0x7F) {
-        try writer.writeByte(0x80 + @as(u8, @intCast(copy & 0x7F)));
-        copy = copy >> 7;
+/// so anything can be cast to it by definition.
+///
+/// When the buffer of `writer` has room for the longest varint, the bytes are
+/// written there with a local index and `end` is set once: a store of a `u8`
+/// through `writer` could change `writer.end`, so writing byte by byte reloads
+/// it after each one.
+inline fn writeRawVarint(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!void {
+    if (writer.buffer.len - writer.end < 10) return writeRawVarintSlow(writer, value);
+    const dest = writer.buffer[writer.end..];
+    var rest = value;
+    var i: usize = 0;
+    while (rest > 0x7F) : (i += 1) {
+        dest[i] = 0x80 | @as(u8, @truncate(rest));
+        rest >>= 7;
     }
-    try writer.writeByte(@as(u8, @intCast(copy & 0x7F)));
+    dest[i] = @intCast(rest);
+    writer.end += i + 1;
+}
+
+/// `writeRawVarint` byte by byte, for a buffer with less than 10 bytes left.
+fn writeRawVarintSlow(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!void {
+    var rest = value;
+    while (rest > 0x7F) {
+        try writer.writeByte(0x80 | @as(u8, @truncate(rest)));
+        rest >>= 7;
+    }
+    try writer.writeByte(@intCast(rest));
 }
 
 /// Writes a varint.
@@ -377,23 +396,22 @@ fn writeVarint(
     }
 }
 
-/// Writes a fixed size int.
+/// Writes a fixed size int, little-endian, in one store when the buffer of
+/// `writer` has room for it.
 /// Takes care of casting any signed/float value to an appropriate unsigned type
-fn writeFixed(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!void {
-    const bitsize = @bitSizeOf(@TypeOf(value));
-
-    var as_unsigned_int = switch (@TypeOf(value)) {
-        f32, f64, i32, i64 => @as(@Int(.unsigned, bitsize), @bitCast(value)),
-        u32, u64, u8 => @as(u64, value),
-        else => @compileError("Invalid type for append_fixed"),
-    };
-
-    var index: usize = 0;
-
-    while (index < (bitsize / 8)) : (index += 1) {
-        try writer.writeByte(@as(u8, @truncate(as_unsigned_int)));
-        as_unsigned_int = as_unsigned_int >> 8;
+inline fn writeFixed(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!void {
+    const Unsigned = @Int(.unsigned, @bitSizeOf(@TypeOf(value)));
+    const size = @sizeOf(Unsigned);
+    if (writer.buffer.len - writer.end >= size) {
+        std.mem.writeInt(Unsigned, writer.buffer[writer.end..][0..size], @bitCast(value), .little);
+        writer.end += size;
+        return;
     }
+    // Not `writableArray`: a writer whose buffer is smaller than `size`
+    // fails its assertion.
+    var bytes: [size]u8 = undefined;
+    std.mem.writeInt(Unsigned, &bytes, @bitCast(value), .little);
+    try writer.writeAll(&bytes);
 }
 
 /// The largest `maxEncodedSize` of a submessage that `writeSubmessage` encodes
@@ -1549,6 +1567,66 @@ test writeRawVarint {
         0xFF,
         0x0F,
     }, w.written());
+}
+
+/// A writer without a buffer, like an unbuffered file: it records the bytes it
+/// is given, and how many times it is drained.
+const Recording = struct {
+    writer: std.Io.Writer = .{ .buffer = &.{}, .vtable = &.{ .drain = drain } },
+    bytes: std.ArrayList(u8) = .empty,
+    drains: usize = 0,
+
+    fn deinit(self: *Recording) void {
+        self.bytes.deinit(std.testing.allocator);
+    }
+
+    fn drain(w: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
+        const self: *Recording = @fieldParentPtr("writer", w);
+        self.drains += 1;
+        var n: usize = 0;
+        for (data[0 .. data.len - 1]) |bytes| {
+            self.bytes.appendSlice(std.testing.allocator, bytes) catch return error.WriteFailed;
+            n += bytes.len;
+        }
+        const last = data[data.len - 1];
+        for (0..splat) |_| {
+            self.bytes.appendSlice(std.testing.allocator, last) catch return error.WriteFailed;
+        }
+        return n + last.len * splat;
+    }
+};
+
+test "writeRawVarint: a fixed buffer with fewer than 10 bytes left" {
+    var buffer: [3]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try writeRawVarint(&w, 0x80);
+    try writeRawVarint(&w, 0x01);
+    try std.testing.expectEqualSlices(u8, &.{ 0x80, 0x01, 0x01 }, w.buffered());
+    try std.testing.expectError(error.WriteFailed, writeRawVarint(&w, 0x80));
+}
+
+test "writeRawVarint: an unbuffered writer" {
+    var recording: Recording = .{};
+    defer recording.deinit();
+    try writeRawVarint(&recording.writer, 0xffffffff);
+    try std.testing.expectEqualSlices(u8, &.{ 0xFF, 0xFF, 0xFF, 0xFF, 0x0F }, recording.bytes.items);
+}
+
+test "writeFixed: an unbuffered writer" {
+    var recording: Recording = .{};
+    defer recording.deinit();
+    try writeFixed(&recording.writer, @as(f64, 1.5));
+    try writeFixed(&recording.writer, @as(u32, 0x01020304));
+    var expected: [12]u8 = undefined;
+    std.mem.writeInt(u64, expected[0..8], @bitCast(@as(f64, 1.5)), .little);
+    expected[8..12].* = .{ 4, 3, 2, 1 };
+    try std.testing.expectEqualSlices(u8, &expected, recording.bytes.items);
+}
+
+test "writeFixed: a fixed buffer one byte too small" {
+    var buffer: [3]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try std.testing.expectError(error.WriteFailed, writeFixed(&w, @as(u32, 1)));
 }
 
 test "encode and decode multiple varints" {
