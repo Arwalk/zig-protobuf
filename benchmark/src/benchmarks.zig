@@ -1,9 +1,10 @@
 //! Encoding and decoding benchmarks over the schema and fixtures of
 //! https://github.com/Arwalk/proto-benchmarks (`proto/bench.proto`,
 //! `fixtures/*.bin`): a small flat message, a medium "business document" and
-//! a large "telemetry batch". A fourth dataset, `nested`, is not theirs: a
-//! frame of submessages nested four deep whose encoded size has a limit
-//! (`proto/nested.proto`), built in code.
+//! a large "telemetry batch". Two datasets are not theirs, both built in code
+//! from `proto/nested.proto`: `nested`, a frame of submessages nested four deep
+//! whose encoded size has a limit, and `envelope`, the same frame as a
+//! submessage, above 256 bytes.
 //!
 //! The measurement is that of the proto-benchmarks harnesses (its
 //! `docs/HARNESS.md`): runs are timed in batches of at least 10 ms, after a
@@ -57,6 +58,7 @@ const datasets = .{
     .{ "medium", bench.MediumMessage },
     .{ "large", bench.LargeMessage },
     .{ "nested", nested.Frame },
+    .{ "envelope", nested.Envelope },
 };
 
 /// A calibrated batch takes at least this long, so that reading the clock
@@ -81,12 +83,12 @@ const Args = struct {
     strategies: std.EnumSet(Strategy) = .full,
 };
 
-const Dataset = enum { small, medium, large, nested };
+const Dataset = enum { small, medium, large, nested, envelope };
 
 const usage =
     \\usage: benchmark <fixtures directory> [options]
     \\
-    \\  --datasets a,b           of small,medium,large,nested (default: all)
+    \\  --datasets a,b           of small,medium,large,nested,envelope (default: all)
     \\  --operations a,b         of encode,encode_buffer,decode (default: all)
     \\  --strategies a,b         of gpa,arena,fixed (default: all)
     \\  --warmup-seconds F       the least warm-up of each benchmark (default 3)
@@ -258,6 +260,7 @@ fn scalar(msg: anytype) u64 {
         bench.MediumMessage => @bitCast(msg.created_at),
         bench.LargeMessage => msg.source.len,
         nested.Frame => msg.id,
+        nested.Envelope => msg.sequence,
         else => @compileError("unknown message"),
     };
 }
@@ -354,6 +357,16 @@ fn Fixture(comptime T: type) type {
     };
 }
 
+/// The fixture of the dataset `name`: built in code for `nested` and
+/// `envelope`, read from `<dir>/<name>.bin` for the others.
+fn fixtureOf(comptime T: type, io: Io, dir: []const u8, name: []const u8) !Fixture(T) {
+    return switch (T) {
+        nested.Frame => .fromMessage(nestedFrame()),
+        nested.Envelope => .fromMessage(.{ .sequence = nestedFrame().id + 1, .frame = nestedFrame() }),
+        else => .load(io, dir, name),
+    };
+}
+
 /// The `nested` dataset: every field set, so that it encodes to its maximum
 /// size. Its values come from a variable that the compiler cannot see through,
 /// so that it cannot fold them into the benchmarks.
@@ -404,7 +417,7 @@ pub fn main(init: std.process.Init) !void {
     var out_buffer: [4096]u8 = undefined;
     var out_file = Io.File.stdout().writer(io, &out_buffer);
     const out = &out_file.interface;
-    try out.print("{s:<7} {s:<13} {s:<6} {s:>13} {s:>13} {s:>13} {s:>6} {s:>9} {s:>8}  {s}\n", .{
+    try out.print("{s:<8} {s:<13} {s:<6} {s:>13} {s:>13} {s:>13} {s:>6} {s:>9} {s:>8}  {s}\n", .{
         "dataset", "op", "memory", "median ns/op", "min ns/op", "max ns/op", "cv", "MB/s", "batch", "warm-up",
     });
     try out.flush();
@@ -414,7 +427,7 @@ pub fn main(init: std.process.Init) !void {
     inline for (datasets) |dataset| {
         const name, const T = dataset;
         if (args.datasets.contains(@field(Dataset, name))) {
-            const fixture: Fixture(T) = if (comptime T == nested.Frame) try .fromMessage(nestedFrame()) else try .load(io, args.fixtures, name);
+            const fixture = try fixtureOf(T, io, args.fixtures, name);
             inline for (comptime std.enums.values(Operation)) |operation| {
                 if (args.operations.contains(operation)) {
                     inline for (comptime std.enums.values(Strategy)) |strategy| {
@@ -427,7 +440,7 @@ pub fn main(init: std.process.Init) !void {
                             defer gpa.free(times);
                             const s = stats.summarize(m.rounds, times);
                             const mb_per_s = @as(f64, @floatFromInt(fixture.bytes.len)) / s.median_ns * 1e3;
-                            try out.print("{s:<7} {s:<13} {s:<6} {d:>13.1} {d:>13.1} {d:>13.1} {d:>5.1}% {d:>9.1} {d:>8}  {d:.1} s{s}\n", .{
+                            try out.print("{s:<8} {s:<13} {s:<6} {d:>13.1} {d:>13.1} {d:>13.1} {d:>5.1}% {d:>9.1} {d:>8}  {d:.1} s{s}\n", .{
                                 name,
                                 @tagName(operation),
                                 @tagName(strategy),
@@ -441,13 +454,13 @@ pub fn main(init: std.process.Init) !void {
                                 if (m.steady) "" else ", not steady",
                             });
                             if (strategy == .fixed) {
-                                try out.print("{s:<7} {s:<13} {s:<6} peak {d} bytes of the slab\n", .{ name, @tagName(operation), @tagName(strategy), runner.scratch.peak });
+                                try out.print("{s:<8} {s:<13} {s:<6} peak {d} bytes of the slab\n", .{ name, @tagName(operation), @tagName(strategy), runner.scratch.peak });
                             }
                             try out.flush();
                         }
                     }
                     const count, const bytes = countAllocations(T, &fixture, operation);
-                    try allocation_lines.print(gpa, "{s:<7} {s:<13} {d:>8} allocations {d:>10} bytes\n", .{ name, @tagName(operation), count, bytes });
+                    try allocation_lines.print(gpa, "{s:<8} {s:<13} {d:>8} allocations {d:>10} bytes\n", .{ name, @tagName(operation), count, bytes });
                 }
             }
         }
@@ -464,7 +477,7 @@ fn runUntimed(io: Io, args: Args, runs: u64) !void {
     inline for (datasets) |dataset| {
         const name, const T = dataset;
         if (args.datasets.contains(@field(Dataset, name))) {
-            const fixture: Fixture(T) = if (comptime T == nested.Frame) try .fromMessage(nestedFrame()) else try .load(io, args.fixtures, name);
+            const fixture = try fixtureOf(T, io, args.fixtures, name);
             inline for (comptime std.enums.values(Operation)) |operation| {
                 if (args.operations.contains(operation)) {
                     inline for (comptime std.enums.values(Strategy)) |strategy| {

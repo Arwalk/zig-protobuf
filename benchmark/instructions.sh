@@ -19,7 +19,7 @@ shift
 low=${RUNS_LOW:-10}
 high=${RUNS_HIGH:-110}
 strategies=${STRATEGIES:-gpa}
-datasets=${DATASETS:-small medium large nested}
+datasets=${DATASETS:-small medium large nested envelope}
 operations=${OPERATIONS:-encode encode_buffer decode}
 
 labels=()

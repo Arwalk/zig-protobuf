@@ -42,3 +42,10 @@ message Frame {
   State previous = 3;
   State predicted = 4;
 }
+
+// A frame inside an envelope. The frame, 269 bytes at most, is a submessage
+// above 256 bytes: 281 bytes in all.
+message Envelope {
+  fixed64 sequence = 1;
+  Frame frame = 2;
+}
