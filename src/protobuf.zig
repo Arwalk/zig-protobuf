@@ -324,7 +324,11 @@ fn countFields(comptime T: type) usize {
 /// through `writer` could change `writer.end`, so writing byte by byte reloads
 /// it after each one.
 inline fn writeRawVarint(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!void {
-    if (writer.buffer.len - writer.end < 10) return @call(.never_inline, writeRawVarintSlow, .{ writer, value });
+    if (writer.buffer.len - writer.end < 10) {
+        // `never_inline` calls do not run at compile time.
+        if (@inComptime()) return writeRawVarintSlow(writer, value);
+        return @call(.never_inline, writeRawVarintSlow, .{ writer, value });
+    }
     const dest = writer.buffer[writer.end..];
     var rest = value;
     var i: usize = 0;
@@ -435,6 +439,8 @@ inline fn writeFixed(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error
         writer.end += size;
         return;
     }
+    // `never_inline` calls do not run at compile time.
+    if (@inComptime()) return writeFixedSlow(Unsigned, writer, @bitCast(value));
     return @call(.never_inline, writeFixedSlow, .{ Unsigned, writer, @as(Unsigned, @bitCast(value)) });
 }
 
@@ -1752,6 +1758,33 @@ fn expectPackedList(
     var w: std.Io.Writer = .fixed(&buffer);
     try encode(&w, std.testing.failing_allocator, message);
     try std.testing.expectEqualSlices(u8, expected, w.buffered());
+}
+
+test "encode: at compile time, into a buffer of the exact size" {
+    const Message = struct {
+        id: u32 = 1,
+        count: u32 = 7,
+        pub const _desc_table = .{
+            .id = fd(1, .{ .scalar = .fixed32 }),
+            .count = fd(2, .{ .scalar = .uint32 }),
+        };
+    };
+    // The last varint is written with less than 10 bytes left.
+    const encoded = comptime encoded: {
+        var buffer: [7]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buffer);
+        encode(&w, std.testing.failing_allocator, Message{}) catch unreachable;
+        break :encoded buffer;
+    };
+    try std.testing.expectEqualSlices(u8, "\x0d\x01\x00\x00\x00\x10\x07", &encoded);
+
+    // A fixed value without room fails, as at run time.
+    const failed = comptime failed: {
+        var buffer: [3]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buffer);
+        break :failed writeFixed(&w, @as(u32, 1)) == error.WriteFailed;
+    };
+    try std.testing.expect(failed);
 }
 
 test "varintSize: every boundary" {
