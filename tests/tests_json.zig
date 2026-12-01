@@ -1396,6 +1396,33 @@ test "JSON map: decode empty JSON object as empty map" {
     try expect(result.value.map_int32_int32.items.len == 0);
 }
 
+test "JSON map: map<string, bytes> round-trips non-UTF-8 values" {
+    var msg: TestAllTypesProto3 = .{};
+    try msg.map_string_bytes.append(allocator, .{ .key = "k", .value = "\x00\x01hi" });
+    defer msg.map_string_bytes.deinit(allocator);
+
+    const encoded = try msg.jsonEncode(.{}, .{}, allocator);
+    defer allocator.free(encoded);
+    try expectEqualSlices(u8, "{\"mapStringBytes\":{\"k\":\"AAFoaQ==\"}}", encoded);
+
+    const result = try TestAllTypesProto3.jsonDecode(encoded, .{}, allocator);
+    defer result.deinit();
+    try expect(result.value.map_string_bytes.items.len == 1);
+    try expectEqualSlices(u8, "k", result.value.map_string_bytes.items[0].key);
+    try expectEqualSlices(u8, "\x00\x01hi", result.value.map_string_bytes.items[0].value);
+}
+
+test "JSON map: decode map<string, bytes> with unpadded base64" {
+    const json_str =
+        \\{"mapStringBytes":{"k":"AAFoaQ"}}
+    ;
+    const result = try TestAllTypesProto3.jsonDecode(json_str, .{}, allocator);
+    defer result.deinit();
+
+    try expect(result.value.map_string_bytes.items.len == 1);
+    try expectEqualSlices(u8, "\x00\x01hi", result.value.map_string_bytes.items[0].value);
+}
+
 test "JSON map: decode map<string, NestedMessage>" {
     const json_str =
         \\{"mapStringNestedMessage":{"bar":{"a":99}}}

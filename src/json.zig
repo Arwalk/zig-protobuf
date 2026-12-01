@@ -818,8 +818,14 @@ fn parseStructField(
                         .pointer => try allocator.dupe(u8, key_str),
                         else => return error.UnexpectedToken,
                     };
+                    const value_is_bytes = comptime switch (@field(child_type._desc_table, "value").ftype) {
+                        .scalar => |s| s == .bytes,
+                        else => false,
+                    };
                     // For enum map values, use parseEnumField for alias/case support.
-                    const parsed_value: ValueType = if (comptime @typeInfo(ValueType) == .@"enum") val: {
+                    const parsed_value: ValueType = if (comptime value_is_bytes)
+                        try parse_bytes(allocator, source, options)
+                    else if (comptime @typeInfo(ValueType) == .@"enum") val: {
                         break :val parseEnumField(ValueType, allocator, source, options) catch |e| {
                             if (e == error.InvalidEnumTag and options.ignore_unknown_fields) {
                                 // Skip map entries with unknown enum values
