@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 
 const log = std.log.scoped(.zig_protobuf);
 
@@ -345,6 +346,12 @@ fn writeRawVarintSlow(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!vo
     try writer.writeByte(@intCast(rest));
 }
 
+/// The bytes of the varint `value`: what `max_size.varintSize` gives at
+/// compile time.
+fn varintSize(value: u64) usize {
+    return (@bitSizeOf(u64) - @clz(value | 1) + 6) / 7;
+}
+
 /// Writes a varint.
 /// Mostly does the required transformations to use writeRawVarint
 /// after making the value some kind of unsigned value.
@@ -353,7 +360,13 @@ fn writeAsVarint(
     int: anytype,
     comptime scalar_type: FieldType.Scalar,
 ) std.Io.Writer.Error!void {
-    const val: u64 = blk: {
+    try writeRawVarint(writer, intToVarint(int, scalar_type));
+}
+
+/// The unsigned value written as the varint of `int`, for a field of type
+/// `scalar_type`.
+fn intToVarint(int: anytype, comptime scalar_type: FieldType.Scalar) u64 {
+    return blk: {
         if (comptime scalar_type.isZigZag()) {
             break :blk wire.ZigZag.encode(int);
         }
@@ -378,8 +391,6 @@ fn writeAsVarint(
             else => unreachable,
         }
     };
-
-    try writeRawVarint(writer, val);
 }
 
 /// Write a value of any complex type that can be transfered as a varint
@@ -389,11 +400,27 @@ fn writeVarint(
     value: anytype,
     comptime scalar_type: FieldType.Scalar,
 ) std.Io.Writer.Error!void {
-    switch (@typeInfo(@TypeOf(value))) {
-        .bool => try writeAsVarint(writer, @as(u8, if (value) 1 else 0), scalar_type),
-        .int => try writeAsVarint(writer, value, scalar_type),
-        else => @compileError("Should not pass a value of type " ++ @typeInfo(@TypeOf(value)) ++ "here"),
-    }
+    try writeRawVarint(writer, toVarint(value, scalar_type));
+}
+
+/// The unsigned value written as the varint of `value`, a bool or an integer
+/// of a field of type `scalar_type`.
+fn toVarint(value: anytype, comptime scalar_type: FieldType.Scalar) u64 {
+    return switch (@typeInfo(@TypeOf(value))) {
+        .bool => intToVarint(@as(u8, @intFromBool(value)), scalar_type),
+        .int => intToVarint(value, scalar_type),
+        else => @compileError("Should not pass a value of type " ++ @typeName(@TypeOf(value)) ++ " here"),
+    };
+}
+
+/// The unsigned value written as the varint of an element of a list of type
+/// `repeated`: an enum value is sign-extended, like an `int32`.
+fn repeatedToVarint(item: anytype, comptime repeated: FieldType.Repeated) u64 {
+    return switch (repeated) {
+        .scalar => |scalar| toVarint(item, scalar),
+        .@"enum" => @bitCast(@as(i64, @backingInt(item))),
+        .submessage => @compileError("submessages are not varints"),
+    };
 }
 
 /// Writes a fixed size int, little-endian, in one store when the buffer of
@@ -521,77 +548,56 @@ fn writeSubmessageAllocated(
     try writer.writeAll(written);
 }
 
-/// simple writing of a list of fixed-size data.
+/// Writes a packed list of fixed-size values: its length is known, so the
+/// values are written after it with no buffer in between, and in one copy on a
+/// little-endian target, where their bytes are those of the wire.
 fn writePackedFixedList(
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
     comptime field: FieldDescriptor,
-    value_list: anytype,
+    items: anytype,
 ) std.Io.Writer.Error!void {
-    if (value_list.items.len > 0) {
-        // first append the tag for the field descriptor
-        try writeTag(writer, field);
-
-        var w: std.Io.Writer.Allocating = .init(allocator);
-        defer w.deinit();
-
-        // write elements to temporary buffer to calculate write size
-        for (value_list.items) |item| {
-            try writeFixed(&w.writer, item);
-        }
-
-        // and finally write the LEN size in the len_index position, followed
-        // by the bytes in the temporary buffer
-        const size_encoded: u64 = w.written().len;
-        try writeRawVarint(writer, size_encoded);
-        try writer.writeAll(w.written());
+    if (items.len == 0) return;
+    try writeTag(writer, field);
+    const Item = @typeInfo(@TypeOf(items)).pointer.child;
+    try writeRawVarint(writer, items.len * @sizeOf(Item));
+    if (comptime builtin.cpu.arch.endian() == .little) {
+        try writer.writeAll(std.mem.sliceAsBytes(items));
+    } else {
+        for (items) |item| try writeFixed(writer, item);
     }
 }
 
-/// Writes a list of varint.
+/// Writes a packed list of varints, of integers or enum values (`repeated`):
+/// the sizes of the varints are added up for the length, then the varints are
+/// written after it with no buffer in between.
 fn writePackedVarintList(
     writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
-    value_list: anytype,
     comptime field: FieldDescriptor,
-    comptime scalar_type: FieldType.Scalar,
-) (std.Io.Writer.Error || std.mem.Allocator.Error)!void {
-    if (value_list.items.len > 0) {
-        try writeTag(writer, field);
+    comptime repeated: FieldType.Repeated,
+    items: anytype,
+) std.Io.Writer.Error!void {
+    if (items.len == 0) return;
+    try writeTag(writer, field);
+    var size: usize = 0;
+    for (items) |item| size += varintSize(repeatedToVarint(item, repeated));
+    try writeRawVarint(writer, size);
 
-        var w: std.Io.Writer.Allocating = .init(allocator);
-        defer w.deinit();
-
-        for (value_list.items) |item| {
-            try writeVarint(&w.writer, item, scalar_type);
-        }
-
-        const size_encoded: u64 = w.written().len;
-        try writeRawVarint(writer, size_encoded);
-        try writer.writeAll(w.written());
+    if (writer.buffer.len >= 10) {
+        for (items) |item| try writeRawVarint(writer, repeatedToVarint(item, repeated));
+        return;
     }
-}
-
-fn writePackedEnumList(
-    writer: *std.Io.Writer,
-    allocator: std.mem.Allocator,
-    value_list: anytype,
-    comptime field: FieldDescriptor,
-) (std.Io.Writer.Error || std.mem.Allocator.Error)!void {
-    if (value_list.items.len > 0) {
-        try writeTag(writer, field);
-
-        var w: std.Io.Writer.Allocating = .init(allocator);
-        defer w.deinit();
-
-        for (value_list.items) |item| {
-            try writeRawVarint(&w.writer, @bitCast(@as(i64, @backingInt(item))));
+    // Without a buffer, the writer would be drained at each byte: the
+    // varints are gathered in a buffer on the stack, and written by 256 bytes.
+    var buffer: [256]u8 = undefined;
+    var chunk: std.Io.Writer = .fixed(&buffer);
+    for (items) |item| {
+        if (chunk.unusedCapacityLen() < 10) {
+            try writer.writeAll(chunk.buffered());
+            chunk.end = 0;
         }
-
-        const size_encoded: u64 = w.written().len;
-        try writeRawVarint(writer, size_encoded);
-        try writer.writeAll(w.written());
+        writeRawVarint(&chunk, repeatedToVarint(item, repeated)) catch unreachable;
     }
+    try writer.writeAll(chunk.buffered());
 }
 
 /// Writes a list of submessages. Sequentially, prepending the tag of each message.
@@ -732,15 +738,15 @@ fn writeValue(
             switch (comptime repeated) {
                 .scalar => |scalar| {
                     if (comptime scalar.isFixed()) {
-                        try writePackedFixedList(writer, memory, field, value_ptr.*);
+                        try writePackedFixedList(writer, field, value_ptr.items);
                     } else if (comptime scalar.isSlice()) {
                         try writePackedStringList(writer, memory, field, value_ptr.*);
                     } else {
-                        try writePackedVarintList(writer, memory, value_ptr.*, field, scalar);
+                        try writePackedVarintList(writer, field, repeated, value_ptr.items);
                     }
                 },
                 .@"enum" => {
-                    try writePackedEnumList(writer, memory, value_ptr.*, field);
+                    try writePackedVarintList(writer, field, repeated, value_ptr.items);
                 },
                 .submessage => @compileError("submessages are not suitable for `packed_list`s."),
             }
@@ -1716,6 +1722,83 @@ fn Holding(comptime Sub: type) type {
 }
 
 const deinitMessage = deinit;
+
+/// A message of one packed list, field 1.
+fn PackedList(comptime T: type, comptime repeated: FieldType.Repeated) type {
+    return struct {
+        list: std.ArrayList(T) = .empty,
+        pub const _desc_table = .{ .list = fd(1, .{ .packed_repeated = repeated }) };
+    };
+}
+
+/// Encodes `items` as a packed list of field 1, with an allocator that fails
+/// every allocation, and expects `expected`.
+fn expectPackedList(
+    comptime T: type,
+    comptime repeated: FieldType.Repeated,
+    items: []T,
+    expected: []const u8,
+) !void {
+    const message: PackedList(T, repeated) = .{ .list = .fromOwnedSlice(items) };
+    var buffer: [64]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try encode(&w, std.testing.failing_allocator, message);
+    try std.testing.expectEqualSlices(u8, expected, w.buffered());
+}
+
+test "varintSize: every boundary" {
+    const cases = [_]struct { u64, usize }{
+        .{ 0, 1 },        .{ 127, 1 },                   .{ 128, 2 },
+        .{ 16383, 2 },    .{ 16384, 3 },                 .{ std.math.maxInt(u32), 5 },
+        .{ 1 << 63, 10 }, .{ std.math.maxInt(u64), 10 },
+    };
+    for (cases) |case| try std.testing.expectEqual(case[1], varintSize(case[0]));
+}
+
+test "packed varint list: negative int32 and enum values" {
+    const expected = "\x0a\x0b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x01";
+    var ints = [_]i32{ -1, 1 };
+    try expectPackedList(i32, .{ .scalar = .int32 }, &ints, expected);
+    const Signed = enum(i32) { minus_one = -1, one = 1, _ };
+    var enums = [_]Signed{ .minus_one, .one };
+    try expectPackedList(Signed, .@"enum", &enums, expected);
+}
+
+test "packed varint list: sint32 and sint64" {
+    // Zigzag: 1, 2, 127, 128.
+    const expected = "\x0a\x05\x01\x02\x7f\x80\x01";
+    var small = [_]i32{ -1, 1, -64, 64 };
+    try expectPackedList(i32, .{ .scalar = .sint32 }, &small, expected);
+    var large = [_]i64{ -1, 1, -64, 64 };
+    try expectPackedList(i64, .{ .scalar = .sint64 }, &large, expected);
+}
+
+test "packed fixed list: doubles" {
+    var doubles = [_]f64{ 1.5, -0.0 };
+    var expected: [18]u8 = undefined;
+    expected[0..2].* = .{ 0x0a, 16 };
+    std.mem.writeInt(u64, expected[2..10], @bitCast(@as(f64, 1.5)), .little);
+    std.mem.writeInt(u64, expected[10..18], @bitCast(@as(f64, -0.0)), .little);
+    try expectPackedList(f64, .{ .scalar = .double }, &doubles, &expected);
+}
+
+test "packed varint list: an unbuffered writer drains once per 256 bytes" {
+    var items: [1000]i32 = @splat(300);
+    const message: PackedList(i32, .{ .scalar = .int32 }) = .{ .list = .fromOwnedSlice(&items) };
+    var recording: Recording = .{};
+    defer recording.deinit();
+    try encode(&recording.writer, std.testing.failing_allocator, message);
+
+    // The tag, 2000 as a varint, then 300 as a varint a thousand times.
+    try std.testing.expectEqualSlices(u8, "\x0a\xd0\x0f", recording.bytes.items[0..3]);
+    for (0..1000) |i| {
+        try std.testing.expectEqualSlices(u8, "\xac\x02", recording.bytes.items[3 + 2 * i ..][0..2]);
+    }
+    try std.testing.expectEqual(2003, recording.bytes.items.len);
+    // One drain for the tag, one per byte of the length, then one per 248
+    // bytes of varints: a chunk is written once it has less than 10 bytes left.
+    try std.testing.expectEqual(1 + 2 + 9, recording.drains);
+}
 
 test "encode: a submessage with a limit needs no allocator" {
     var ts: wkt.Timestamp = .{ .seconds = 1, .nanos = 2 };
