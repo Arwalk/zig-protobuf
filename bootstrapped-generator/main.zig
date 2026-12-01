@@ -1160,6 +1160,14 @@ const GenerationContext = struct {
                 }
             }
 
+            // Marks the entries of map fields, which JSON encodes as objects.
+            if (isMapEntry(m)) try lines.append(allocator,
+                \\
+                \\    /// This message is the entry of a map field.
+                \\    pub const _map_entry = true;
+                \\
+            );
+
             // field descriptors
             try lines.append(allocator,
                 \\

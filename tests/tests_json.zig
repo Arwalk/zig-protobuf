@@ -1396,6 +1396,33 @@ test "JSON map: decode empty JSON object as empty map" {
     try expect(result.value.map_int32_int32.items.len == 0);
 }
 
+test "JSON map: map<string, bytes> round-trips non-UTF-8 values" {
+    var msg: TestAllTypesProto3 = .{};
+    try msg.map_string_bytes.append(allocator, .{ .key = "k", .value = "\x00\x01hi" });
+    defer msg.map_string_bytes.deinit(allocator);
+
+    const encoded = try msg.jsonEncode(.{}, .{}, allocator);
+    defer allocator.free(encoded);
+    try expectEqualSlices(u8, "{\"mapStringBytes\":{\"k\":\"AAFoaQ==\"}}", encoded);
+
+    const result = try TestAllTypesProto3.jsonDecode(encoded, .{}, allocator);
+    defer result.deinit();
+    try expect(result.value.map_string_bytes.items.len == 1);
+    try expectEqualSlices(u8, "k", result.value.map_string_bytes.items[0].key);
+    try expectEqualSlices(u8, "\x00\x01hi", result.value.map_string_bytes.items[0].value);
+}
+
+test "JSON map: decode map<string, bytes> with unpadded base64" {
+    const json_str =
+        \\{"mapStringBytes":{"k":"AAFoaQ"}}
+    ;
+    const result = try TestAllTypesProto3.jsonDecode(json_str, .{}, allocator);
+    defer result.deinit();
+
+    try expect(result.value.map_string_bytes.items.len == 1);
+    try expectEqualSlices(u8, "\x00\x01hi", result.value.map_string_bytes.items[0].value);
+}
+
 test "JSON map: decode map<string, NestedMessage>" {
     const json_str =
         \\{"mapStringNestedMessage":{"bar":{"a":99}}}
@@ -2451,4 +2478,35 @@ test "JSON: the Any resolver gets the extensions and the remaining recursion lim
 
     // No level left for the payload.
     try std.testing.expectError(error.SyntaxError, protobuf.json.decodeWithOptions(AnyPayload, "{\"optionalAny\":" ++ any_json ++ "}", .{}, .{ .recursion_limit = 1 }, allocator));
+}
+
+const otel_common = @import("./generated/opentelemetry/proto/common/v1.pb.zig");
+
+test "JSON: repeated key/value message is encoded as an array, not a map" {
+    var list: otel_common.KeyValueList = .{};
+    try list.values.append(allocator, .{ .key = "a", .value = .{ .value = .{ .string_value = "x" } } });
+    defer list.values.deinit(allocator);
+
+    const encoded = try list.jsonEncode(.{}, .{}, allocator);
+    defer allocator.free(encoded);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, encoded, .{});
+    defer parsed.deinit();
+    const values = parsed.value.object.get("values").?;
+    try expect(values == .array);
+    try expect(values.array.items.len == 1);
+    try expectEqualSlices(u8, "a", values.array.items[0].object.get("key").?.string);
+}
+
+test "JSON: repeated key/value message is decoded from an array, not a map" {
+    const json_str =
+        \\{"values":[{"key":"a","value":{"stringValue":"x"}}]}
+    ;
+    const result = try otel_common.KeyValueList.jsonDecode(json_str, .{}, allocator);
+    defer result.deinit();
+
+    try expect(result.value.values.items.len == 1);
+    const kv = result.value.values.items[0];
+    try expectEqualSlices(u8, "a", kv.key);
+    try expectEqualSlices(u8, "x", kv.value.?.value.?.string_value);
 }
