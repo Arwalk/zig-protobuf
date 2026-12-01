@@ -306,6 +306,9 @@ pub const MediumMessage = struct {
         key: []const u8 = &.{},
         value: i64 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fd(2, .{ .scalar = .int64 }),
@@ -619,6 +622,9 @@ pub const LargeMessage = struct {
     pub const LabelsEntry = struct {
         key: i32 = 0,
         value: []const u8 = &.{},
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),

@@ -412,6 +412,9 @@ pub const Struct = struct {
         key: []const u8 = &.{},
         value: ?Value = null,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
             .value = fd(2, .submessage),

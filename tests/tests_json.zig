@@ -2479,3 +2479,34 @@ test "JSON: the Any resolver gets the extensions and the remaining recursion lim
     // No level left for the payload.
     try std.testing.expectError(error.SyntaxError, protobuf.json.decodeWithOptions(AnyPayload, "{\"optionalAny\":" ++ any_json ++ "}", .{}, .{ .recursion_limit = 1 }, allocator));
 }
+
+const otel_common = @import("./generated/opentelemetry/proto/common/v1.pb.zig");
+
+test "JSON: repeated key/value message is encoded as an array, not a map" {
+    var list: otel_common.KeyValueList = .{};
+    try list.values.append(allocator, .{ .key = "a", .value = .{ .value = .{ .string_value = "x" } } });
+    defer list.values.deinit(allocator);
+
+    const encoded = try list.jsonEncode(.{}, .{}, allocator);
+    defer allocator.free(encoded);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, encoded, .{});
+    defer parsed.deinit();
+    const values = parsed.value.object.get("values").?;
+    try expect(values == .array);
+    try expect(values.array.items.len == 1);
+    try expectEqualSlices(u8, "a", values.array.items[0].object.get("key").?.string);
+}
+
+test "JSON: repeated key/value message is decoded from an array, not a map" {
+    const json_str =
+        \\{"values":[{"key":"a","value":{"stringValue":"x"}}]}
+    ;
+    const result = try otel_common.KeyValueList.jsonDecode(json_str, .{}, allocator);
+    defer result.deinit();
+
+    try expect(result.value.values.items.len == 1);
+    const kv = result.value.values.items[0];
+    try expectEqualSlices(u8, "a", kv.key);
+    try expectEqualSlices(u8, "x", kv.value.?.value.?.string_value);
+}

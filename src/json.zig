@@ -1084,15 +1084,11 @@ fn print_numeric(value: anytype, jws: anytype) !void {
     }
 }
 
+/// Whether `T` is the entry of a map field, which the generator marks with a
+/// `_map_entry` declaration. A message that only has `key` and `value` fields
+/// is not one by itself.
 fn isMapEntry(comptime T: type) bool {
-    switch (@typeInfo(T)) {
-        .@"struct" => |s| {
-            if (s.field_names.len != 2) return false;
-            return std.mem.eql(u8, s.field_names[0], "key") and
-                std.mem.eql(u8, s.field_names[1], "value");
-        },
-        else => return false,
-    }
+    return @typeInfo(T) == .@"struct" and @hasDecl(T, "_map_entry") and T._map_entry;
 }
 
 fn stringifyMapKey(key: anytype, jws: anytype) !void {

@@ -1710,6 +1710,9 @@ pub const TestMapFieldsNoBinary = struct {
         key: []const u8 = &.{},
         value: []const u8 = &.{},
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
             .value = fd(2, .{ .scalar = .string }),
@@ -1781,6 +1784,9 @@ pub const TestMapFieldsNoBinary = struct {
     pub const MapStringInt32Entry = struct {
         key: []const u8 = &.{},
         value: i32 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
@@ -1854,6 +1860,9 @@ pub const TestMapFieldsNoBinary = struct {
         key: []const u8 = &.{},
         value: i64 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
             .value = fd(2, .{ .scalar = .int64 }),
@@ -1925,6 +1934,9 @@ pub const TestMapFieldsNoBinary = struct {
     pub const MapStringBoolEntry = struct {
         key: []const u8 = &.{},
         value: bool = false,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
@@ -1998,6 +2010,9 @@ pub const TestMapFieldsNoBinary = struct {
         key: []const u8 = &.{},
         value: f64 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
             .value = fd(2, .{ .scalar = .double }),
@@ -2069,6 +2084,9 @@ pub const TestMapFieldsNoBinary = struct {
     pub const MapStringEnumEntry = struct {
         key: []const u8 = &.{},
         value: MapValueEnumNoBinary = @fromBackingInt(0),
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
@@ -2142,6 +2160,9 @@ pub const TestMapFieldsNoBinary = struct {
         key: []const u8 = &.{},
         value: ?MapValueMessageNoBinary = null,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
             .value = fd(2, .submessage),
@@ -2213,6 +2234,9 @@ pub const TestMapFieldsNoBinary = struct {
     pub const MapInt32StringEntry = struct {
         key: i32 = 0,
         value: []const u8 = &.{},
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),
@@ -2286,6 +2310,9 @@ pub const TestMapFieldsNoBinary = struct {
         key: i64 = 0,
         value: []const u8 = &.{},
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int64 }),
             .value = fd(2, .{ .scalar = .string }),
@@ -2358,6 +2385,9 @@ pub const TestMapFieldsNoBinary = struct {
         key: bool = false,
         value: []const u8 = &.{},
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .bool }),
             .value = fd(2, .{ .scalar = .string }),
@@ -2429,6 +2459,9 @@ pub const TestMapFieldsNoBinary = struct {
     pub const MapStringTestmapfieldsEntry = struct {
         key: []const u8 = &.{},
         value: ?*TestMapFieldsNoBinary = null,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),

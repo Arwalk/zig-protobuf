@@ -275,6 +275,9 @@ pub const Index = struct {
         key: []const u8 = &.{},
         value: i32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fd(2, .{ .scalar = .int32 }),
@@ -819,6 +822,9 @@ pub const Npc = struct {
         key: i32 = 0,
         value: i32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),
             .value = fd(2, .{ .scalar = .int32 }),
@@ -890,6 +896,9 @@ pub const Npc = struct {
     pub const AbilitiesEntry = struct {
         key: i32 = 0,
         value: i32 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),

@@ -445,6 +445,9 @@ pub const TestAllTypesProto3 = struct {
         key: i32 = 0,
         value: i32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),
             .value = fd(2, .{ .scalar = .int32 }),
@@ -516,6 +519,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapInt64Int64Entry = struct {
         key: i64 = 0,
         value: i64 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int64 }),
@@ -589,6 +595,9 @@ pub const TestAllTypesProto3 = struct {
         key: u32 = 0,
         value: u32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .uint32 }),
             .value = fd(2, .{ .scalar = .uint32 }),
@@ -660,6 +669,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapUint64Uint64Entry = struct {
         key: u64 = 0,
         value: u64 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .uint64 }),
@@ -733,6 +745,9 @@ pub const TestAllTypesProto3 = struct {
         key: i32 = 0,
         value: i32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .sint32 }),
             .value = fd(2, .{ .scalar = .sint32 }),
@@ -804,6 +819,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapSint64Sint64Entry = struct {
         key: i64 = 0,
         value: i64 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .sint64 }),
@@ -877,6 +895,9 @@ pub const TestAllTypesProto3 = struct {
         key: u32 = 0,
         value: u32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .fixed32 }),
             .value = fd(2, .{ .scalar = .fixed32 }),
@@ -948,6 +969,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapFixed64Fixed64Entry = struct {
         key: u64 = 0,
         value: u64 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .fixed64 }),
@@ -1021,6 +1045,9 @@ pub const TestAllTypesProto3 = struct {
         key: i32 = 0,
         value: i32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .sfixed32 }),
             .value = fd(2, .{ .scalar = .sfixed32 }),
@@ -1092,6 +1119,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapSfixed64Sfixed64Entry = struct {
         key: i64 = 0,
         value: i64 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .sfixed64 }),
@@ -1165,6 +1195,9 @@ pub const TestAllTypesProto3 = struct {
         key: i32 = 0,
         value: f32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),
             .value = fd(2, .{ .scalar = .float }),
@@ -1236,6 +1269,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapInt32DoubleEntry = struct {
         key: i32 = 0,
         value: f64 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .int32 }),
@@ -1309,6 +1345,9 @@ pub const TestAllTypesProto3 = struct {
         key: bool = false,
         value: bool = false,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .bool }),
             .value = fd(2, .{ .scalar = .bool }),
@@ -1380,6 +1419,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapStringStringEntry = struct {
         key: []const u8 = &.{},
         value: []const u8 = &.{},
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
@@ -1453,6 +1495,9 @@ pub const TestAllTypesProto3 = struct {
         key: []const u8 = &.{},
         value: []const u8 = &.{},
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fd(2, .{ .scalar = .bytes }),
@@ -1524,6 +1569,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapStringNestedMessageEntry = struct {
         key: []const u8 = &.{},
         value: ?TestAllTypesProto3.NestedMessage = null,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
@@ -1597,6 +1645,9 @@ pub const TestAllTypesProto3 = struct {
         key: []const u8 = &.{},
         value: ?ForeignMessage = null,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fd(2, .submessage),
@@ -1669,6 +1720,9 @@ pub const TestAllTypesProto3 = struct {
         key: []const u8 = &.{},
         value: TestAllTypesProto3.NestedEnum = @fromBackingInt(0),
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fd(2, .@"enum"),
@@ -1740,6 +1794,9 @@ pub const TestAllTypesProto3 = struct {
     pub const MapStringForeignEnumEntry = struct {
         key: []const u8 = &.{},
         value: ForeignEnum = @fromBackingInt(0),
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),

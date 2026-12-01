@@ -308,6 +308,9 @@ pub const TestMessageWithCustomOptions = struct {
         key: []const u8 = &.{},
         value: []const u8 = &.{},
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
             .value = fd(2, .{ .scalar = .string }),
@@ -1553,6 +1556,9 @@ pub const ComplexOptionType1 = struct {
     pub const MyMapEntry = struct {
         key: []const u8 = &.{},
         value: i32 = 0,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .string }),
