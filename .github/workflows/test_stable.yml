@@ -149,5 +149,5 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: "0.17.1"
-      - run: zig fmt --check src/protobuf.zig src/cycles.zig doc
+      - run: zig fmt --check src/protobuf.zig src/cycles.zig doc src/max_size.zig
       - run: zig test -OReleaseSmall src/protobuf.zig
