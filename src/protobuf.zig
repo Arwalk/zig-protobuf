@@ -324,7 +324,7 @@ fn countFields(comptime T: type) usize {
 /// through `writer` could change `writer.end`, so writing byte by byte reloads
 /// it after each one.
 inline fn writeRawVarint(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!void {
-    if (writer.buffer.len - writer.end < 10) return writeRawVarintSlow(writer, value);
+    if (writer.buffer.len - writer.end < 10) return @call(.never_inline, writeRawVarintSlow, .{ writer, value });
     const dest = writer.buffer[writer.end..];
     var rest = value;
     var i: usize = 0;
@@ -337,6 +337,7 @@ inline fn writeRawVarint(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error
 }
 
 /// `writeRawVarint` byte by byte, for a buffer with less than 10 bytes left.
+/// Never inlined, like `writeFixedSlow`.
 fn writeRawVarintSlow(writer: *std.Io.Writer, value: u64) std.Io.Writer.Error!void {
     var rest = value;
     while (rest > 0x7F) {
@@ -434,10 +435,17 @@ inline fn writeFixed(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error
         writer.end += size;
         return;
     }
-    // Not `writableArray`: a writer whose buffer is smaller than `size`
-    // fails its assertion.
-    var bytes: [size]u8 = undefined;
-    std.mem.writeInt(Unsigned, &bytes, @bitCast(value), .little);
+    return @call(.never_inline, writeFixedSlow, .{ Unsigned, writer, @as(Unsigned, @bitCast(value)) });
+}
+
+/// `writeFixed` for a buffer without room for the value. Never inlined: in
+/// each of the many places `writeFixed` is inlined, the bytes of this path
+/// keep the compiler from inlining the functions around it, and a message of
+/// fixed fields takes 20 % more instructions. Not `writableArray`: a writer
+/// whose buffer is smaller than the value fails its assertion.
+fn writeFixedSlow(comptime Unsigned: type, writer: *std.Io.Writer, value: Unsigned) std.Io.Writer.Error!void {
+    var bytes: [@sizeOf(Unsigned)]u8 = undefined;
+    std.mem.writeInt(Unsigned, &bytes, value, .little);
     try writer.writeAll(&bytes);
 }
 
