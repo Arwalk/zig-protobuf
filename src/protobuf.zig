@@ -407,7 +407,7 @@ fn writeSubmessage(
     writer: *std.Io.Writer,
     memory: anytype,
     value: anytype,
-) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+) EncodeError(@TypeOf(memory))!void {
     const Message = switch (@typeInfo(@TypeOf(value))) {
         .pointer => |p| p.child,
         else => @TypeOf(value),
@@ -446,7 +446,7 @@ fn writeSubmessageInPlace(
     comptime size: usize,
     writer: *std.Io.Writer,
     value: anytype,
-) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+) std.Io.Writer.Error!void {
     var w: std.Io.Writer = .fixed(writer.buffer[writer.buffer.len - size ..]);
     try @call(.always_inline, encodeWith, .{ &w, InBuffer{}, value });
     const encoded = w.buffered();
@@ -462,7 +462,7 @@ fn writeSubmessageOnStack(
     comptime size: usize,
     writer: *std.Io.Writer,
     value: anytype,
-) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+) std.Io.Writer.Error!void {
     var buffer: [size]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
     try @call(.always_inline, encodeWith, .{ &w, InBuffer{}, value });
@@ -611,7 +611,7 @@ fn writeTaggedSubmessage(
     memory: anytype,
     comptime field: FieldDescriptor,
     value: anytype,
-) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+) EncodeError(@TypeOf(memory))!void {
     try writeTag(writer, field);
     if (comptime field.isDelimited()) {
         try encodeWith(writer, memory, value);
@@ -637,7 +637,7 @@ fn writeValue(
     comptime field: FieldDescriptor,
     value_ptr: anytype,
     comptime force_append: bool,
-) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+) EncodeError(@TypeOf(memory))!void {
     // Scalars are copied; messages and unions are read through `value_ptr`.
     const Value = @TypeOf(value_ptr.*);
     const value = if (comptime isScalarValue(Value)) value_ptr.* else {};
@@ -777,17 +777,57 @@ pub fn encode(
     return encodeWith(writer, allocator, data);
 }
 
+/// Encodes `data`, a message or a pointer to one, without an allocator. The
+/// encoded size of the message must have a limit (`maxEncodedSize`), or this
+/// does not compile.
+///
+/// When the buffer of `writer` has room for that limit, the message and its
+/// submessages are encoded in place in it. Otherwise the message is encoded in
+/// a buffer of that limit on the stack, then written. A buffer of
+/// `maxEncodedSize` bytes has room, and keeps large messages off the stack:
+///
+/// ```zig
+/// var buffer: [protobuf.maxEncodedSize(Position).size]u8 = undefined;
+/// var writer: std.Io.Writer = .fixed(&buffer);
+/// try protobuf.encodeNoAlloc(&writer, position);
+/// const bytes = writer.buffered();
+/// ```
+pub fn encodeNoAlloc(writer: *std.Io.Writer, data: anytype) std.Io.Writer.Error!void {
+    const Data = switch (@typeInfo(@TypeOf(data))) {
+        .pointer => |p| p.child,
+        else => @TypeOf(data),
+    };
+    const size = switch (comptime maxEncodedSize(Data)) {
+        .size => |size| size,
+        .infinite => @compileError("encodeNoAlloc needs a message with a maxEncodedSize, and " ++
+            @typeName(Data) ++ " can take any number of bytes"),
+    };
+    if (writer.unusedCapacityLen() >= size) {
+        return encodeWith(writer, InBuffer{}, data);
+    }
+    var buffer: [size]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try encodeWith(&w, InBuffer{}, data);
+    try writer.writeAll(w.buffered());
+}
+
 /// In place of an allocator, when encoding a message into a buffer of its
 /// maxEncodedSize: the buffer has room for the rest of the message, whatever
 /// its value, and a message with a limit allocates nothing.
 const InBuffer = struct {};
+
+/// The errors of encoding with `Memory`: with `InBuffer`, nothing is
+/// allocated, so not `OutOfMemory`.
+fn EncodeError(comptime Memory: type) type {
+    return if (Memory == InBuffer) std.Io.Writer.Error else std.Io.Writer.Error || std.mem.Allocator.Error;
+}
 
 /// `encode` with `memory`: a `std.mem.Allocator`, or `InBuffer`.
 fn encodeWith(
     writer: *std.Io.Writer,
     memory: anytype,
     data: anytype,
-) (std.Io.Writer.Error || std.mem.Allocator.Error)!void {
+) EncodeError(@TypeOf(memory))!void {
     const Data = switch (comptime @typeInfo(@TypeOf(data))) {
         .pointer => |p| p.child,
         else => @TypeOf(data),
@@ -1767,6 +1807,75 @@ test "encode: a list of submessages with a limit allocates only what is written"
     try std.testing.expectEqual(len, out.written().len);
     try std.testing.expectEqual(1, counting.allocations);
     try std.testing.expectEqual(len, counting.allocated_bytes);
+}
+
+test "encodeNoAlloc: into a buffer of the limit of the message" {
+    const nested: Holding(Holding(Holding(Big))) = .{ .sub = .{ .sub = .{ .sub = .{} } } };
+    const ts: Holding(wkt.Timestamp) = .{ .sub = .{ .seconds = 1, .nanos = 2 } };
+    var expected: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer expected.deinit();
+    inline for (.{ Holding(Big){ .sub = .{} }, nested, ts }) |msg| {
+        expected.clearRetainingCapacity();
+        try encode(&expected.writer, std.testing.allocator, msg);
+        var buffer: [maxEncodedSize(@TypeOf(msg)).size]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buffer);
+        try encodeNoAlloc(&w, msg);
+        try std.testing.expectEqualSlices(u8, expected.written(), w.buffered());
+        // Through a pointer.
+        w = .fixed(&buffer);
+        try encodeNoAlloc(&w, &msg);
+        try std.testing.expectEqualSlices(u8, expected.written(), w.buffered());
+    }
+}
+
+test "encodeNoAlloc: into a writer without room for the limit of the message" {
+    const msg: Holding(Big) = .{ .sub = .{} };
+    var expected: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer expected.deinit();
+    try encode(&expected.writer, std.testing.allocator, msg);
+
+    // An empty allocating writer: its allocator is its own.
+    var growing: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer growing.deinit();
+    try encodeNoAlloc(&growing.writer, msg);
+    try std.testing.expectEqualSlices(u8, expected.written(), growing.written());
+
+    // A buffer of the size of the message, below its limit.
+    const ts: Holding(wkt.Timestamp) = .{ .sub = .{ .seconds = 1, .nanos = 2 } };
+    var exact: [6]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&exact);
+    try encodeNoAlloc(&w, ts);
+    try std.testing.expectEqualSlices(u8, "\x0a\x04\x08\x01\x10\x02", w.buffered());
+
+    // A buffer too small for the message.
+    var short: [5]u8 = undefined;
+    w = .fixed(&short);
+    try std.testing.expectError(error.WriteFailed, encodeNoAlloc(&w, ts));
+}
+
+test encodeNoAlloc {
+    // The example of the documentation.
+    const Position = wkt.Timestamp;
+    const position: Position = .{ .seconds = 1, .nanos = 2 };
+    var buffer: [maxEncodedSize(Position).size]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&buffer);
+    try encodeNoAlloc(&writer, position);
+    const bytes = writer.buffered();
+    try std.testing.expectEqualSlices(u8, "\x08\x01\x10\x02", bytes);
+}
+
+test "encodeNoAlloc: after bytes already in the buffer" {
+    const msg: Holding(Big) = .{ .sub = .{} };
+    var expected: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer expected.deinit();
+    try expected.writer.writeAll("head");
+    try encode(&expected.writer, std.testing.allocator, msg);
+
+    var buffer: [4 + maxEncodedSize(Holding(Big)).size]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try w.writeAll("head");
+    try encodeNoAlloc(&w, msg);
+    try std.testing.expectEqualSlices(u8, expected.written(), w.buffered());
 }
 
 test {

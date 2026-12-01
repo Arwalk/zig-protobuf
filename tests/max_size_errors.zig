@@ -11,7 +11,13 @@ comptime {
         _ = protobuf.maxEncodedSize(u32);
     } else if (std.mem.eql(u8, case, "pointer")) {
         _ = protobuf.maxEncodedSize(*protobuf.wkt.Timestamp);
+    } else if (std.mem.eql(u8, case, "encode_no_alloc_infinite")) {
+        _ = &encodeAny;
     } else {
         @compileError("unknown case " ++ case);
     }
+}
+
+fn encodeAny(writer: *std.Io.Writer) !void {
+    try protobuf.encodeNoAlloc(writer, protobuf.wkt.Any{});
 }

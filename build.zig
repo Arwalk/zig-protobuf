@@ -224,6 +224,7 @@ pub fn build(b: *std.Build) !void {
         .{ "size_of_infinite", "access of union field 'size' while field 'infinite' is active" },
         .{ "not_a_message", "expected a message type, found u32" },
         .{ "pointer", "expected a message type, found *wkt.Timestamp" },
+        .{ "encode_no_alloc_infinite", "encodeNoAlloc needs a message with a maxEncodedSize, and wkt.Any can take any number of bytes" },
     };
     for (max_size_errors) |case| {
         const options = b.addOptions();
