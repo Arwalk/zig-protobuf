@@ -124,7 +124,7 @@ fn varintSizeOf(comptime Int: type, zigzag: bool) comptime_int {
 }
 
 /// The bytes of the varint `value`.
-fn varintSize(comptime value: u64) comptime_int {
+pub fn varintSize(comptime value: u64) comptime_int {
     return (@bitSizeOf(u64) - @clz(value | 1) + 6) / 7;
 }
 
