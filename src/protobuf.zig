@@ -1589,12 +1589,17 @@ test writeRawVarint {
     }, w.written());
 }
 
-/// A writer without a buffer, like an unbuffered file: it records the bytes it
-/// is given, and how many times it is drained.
+/// A writer without a buffer, like an unbuffered file, or with the buffer
+/// given to `buffered`: it records the bytes it is given, and how many times it
+/// is drained.
 const Recording = struct {
     writer: std.Io.Writer = .{ .buffer = &.{}, .vtable = &.{ .drain = drain } },
     bytes: std.ArrayList(u8) = .empty,
     drains: usize = 0,
+
+    fn buffered(buffer: []u8) Recording {
+        return .{ .writer = .{ .buffer = buffer, .vtable = &.{ .drain = drain } } };
+    }
 
     fn deinit(self: *Recording) void {
         self.bytes.deinit(std.testing.allocator);
@@ -1603,6 +1608,8 @@ const Recording = struct {
     fn drain(w: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
         const self: *Recording = @fieldParentPtr("writer", w);
         self.drains += 1;
+        self.bytes.appendSlice(std.testing.allocator, w.buffered()) catch return error.WriteFailed;
+        w.end = 0;
         var n: usize = 0;
         for (data[0 .. data.len - 1]) |bytes| {
             self.bytes.appendSlice(std.testing.allocator, bytes) catch return error.WriteFailed;
@@ -1836,9 +1843,53 @@ test "packed varint list: an unbuffered writer drains once per 256 bytes" {
         try std.testing.expectEqualSlices(u8, "\xac\x02", recording.bytes.items[3 + 2 * i ..][0..2]);
     }
     try std.testing.expectEqual(2003, recording.bytes.items.len);
-    // One drain for the tag, one per byte of the length, then one per 248
-    // bytes of varints: a chunk is written once it has less than 10 bytes left.
+    // One drain for the tag, one per byte of the length, then one per chunk:
+    // the buffer of 256 bytes is written once it has less than 10 bytes left,
+    // here every 248 bytes (124 varints of 2 bytes).
     try std.testing.expectEqual(1 + 2 + 9, recording.drains);
+}
+
+test "packed varint list: a fixed buffer of the exact size" {
+    // -1 sign-extended to 10 bytes comes last: exactly 10 bytes are left for
+    // it, and 9 in a buffer one byte shorter.
+    const expected = "\x0a\x0d\x01\xac\x02\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01";
+    var items = [_]i32{ 1, 300, -1 };
+    const message: PackedList(i32, .{ .scalar = .int32 }) = .{ .list = .fromOwnedSlice(&items) };
+
+    var buffer: [expected.len]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try encode(&w, std.testing.failing_allocator, message);
+    try std.testing.expectEqualSlices(u8, expected, w.buffered());
+
+    w = .fixed(buffer[0 .. expected.len - 1]);
+    try std.testing.expectError(error.WriteFailed, encode(&w, std.testing.failing_allocator, message));
+}
+
+test "packed varint list: writers with a buffer of 10 to 16 bytes" {
+    // Varints of 1 to 3 bytes, so that the buffer fills at every offset.
+    var items: [1000]u32 = undefined;
+    for (&items, 0..) |*item, i| item.* = @intCast(i * i);
+    const message: PackedList(u32, .{ .scalar = .uint32 }) = .{ .list = .fromOwnedSlice(&items) };
+
+    var expected: std.Io.Writer.Allocating = try .initCapacity(std.testing.allocator, 4096);
+    defer expected.deinit();
+    try encode(&expected.writer, std.testing.failing_allocator, message);
+
+    for (10..17) |size| {
+        var buffer: [16]u8 = undefined;
+        var recording: Recording = .buffered(buffer[0..size]);
+        defer recording.deinit();
+        try encode(&recording.writer, std.testing.failing_allocator, message);
+        try recording.writer.flush();
+        try std.testing.expectEqualSlices(u8, expected.written(), recording.bytes.items);
+    }
+}
+
+test "packed enum list: open enum values outside the declared ones" {
+    const Open = enum(i32) { zero = 0, one = 1, _ };
+    var items = [_]Open{ @fromBackingInt(@intCast(-7)), @fromBackingInt(@intCast(1000)) };
+    // -7 sign-extended to 10 bytes, then 1000 in 2 bytes.
+    try expectPackedList(Open, .@"enum", &items, "\x0a\x0c\xf9\xff\xff\xff\xff\xff\xff\xff\xff\x01\xe8\x07");
 }
 
 test "encode: a submessage with a limit needs no allocator" {
