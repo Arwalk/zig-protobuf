@@ -397,8 +397,9 @@ fn writeFixed(writer: *std.Io.Writer, value: anytype) std.Io.Writer.Error!void {
 }
 
 /// The largest `maxEncodedSize` of a submessage that `writeSubmessage` encodes
-/// in a buffer on the stack instead of an allocated one. Each level of nested
-/// submessages takes one such buffer.
+/// in a buffer on the stack, when the writer has no room for it; above, the
+/// buffer is allocated. The submessages below it are encoded in place in that
+/// buffer, so only the first submessage with a limit on a path takes one.
 const max_stack_submessage_size = 256;
 
 /// Writes a submessage.
@@ -425,7 +426,7 @@ fn writeSubmessage(
         return writeSubmessageInPlace(size, writer, value);
     }
     if (comptime size > max_stack_submessage_size) {
-        return writeSubmessageAllocated(writer, memory, value);
+        return writeSubmessageOnHeap(size, writer, memory, value);
     }
     return writeSubmessageOnStack(size, writer, value);
 }
@@ -470,7 +471,25 @@ fn writeSubmessageOnStack(
     try writer.writeAll(w.buffered());
 }
 
-/// `writeSubmessage` for any message, encoded in allocated memory.
+/// `writeSubmessage` for a message of at most `size` bytes, encoded in one
+/// allocation of `size` bytes. Like a buffer on the stack, it has room for the
+/// whole message: the submessages below it are encoded in place, with no check
+/// and no other allocation.
+fn writeSubmessageOnHeap(
+    comptime size: usize,
+    writer: *std.Io.Writer,
+    allocator: std.mem.Allocator,
+    value: anytype,
+) (std.mem.Allocator.Error || std.Io.Writer.Error)!void {
+    const buffer = try allocator.alloc(u8, size);
+    defer allocator.free(buffer);
+    var w: std.Io.Writer = .fixed(buffer);
+    try encodeWith(&w, InBuffer{}, value);
+    try writeRawVarint(writer, w.end);
+    try writer.writeAll(w.buffered());
+}
+
+/// `writeSubmessage` for a message without a limit, encoded in allocated memory.
 fn writeSubmessageAllocated(
     writer: *std.Io.Writer,
     allocator: std.mem.Allocator,
@@ -1733,14 +1752,26 @@ test "encode: a writer one byte too small for a submessage and its length" {
     try std.testing.expectError(error.WriteFailed, encode(&w, std.testing.allocator, Holding(Big){ .sub = .{} }));
 }
 
-test "encode: a writer without room for a submessage above 256 bytes allocates for it" {
+test "encode: a writer without room for a submessage above 256 bytes allocates its limit once" {
+    // `Holding(Big)` (278 bytes) holds `Big` (275 bytes): both above 256.
+    const msg: Holding(Holding(Big)) = .{ .sub = .{ .sub = .{} } };
+    var expected: [maxEncodedSize(Holding(Holding(Big))).size]u8 = undefined;
+    var fixed: std.Io.Writer = .fixed(&expected);
+    try encode(&fixed, std.testing.failing_allocator, msg);
+
+    // The output grows from nothing: no room for the submessage in it.
+    var out: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer out.deinit();
+    var counting: std.testing.FailingAllocator = .init(std.testing.allocator, .{});
+    try encode(&out.writer, counting.allocator(), msg);
+    try std.testing.expectEqualSlices(u8, fixed.buffered(), out.written());
+    try std.testing.expectEqual(1, counting.allocations);
+    try std.testing.expectEqual(maxEncodedSize(Holding(Big)).size, counting.allocated_bytes);
+
+    // Running out of memory is reported as such.
     var buffer: [16]u8 = undefined;
     var w: std.Io.Writer.Discarding = .init(&buffer);
-    try std.testing.expectError(error.WriteFailed, encode(&w.writer, std.testing.failing_allocator, Holding(Big){ .sub = .{} }));
-
-    w = .init(&buffer);
-    try encode(&w.writer, std.testing.allocator, Holding(Big){ .sub = .{} });
-    try std.testing.expectEqual(1 + 2 + 275, w.fullCount());
+    try std.testing.expectError(error.OutOfMemory, encode(&w.writer, std.testing.failing_allocator, msg));
 }
 
 /// A message whose submessages all have a limit, one of them nested and one
