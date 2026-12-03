@@ -52,7 +52,7 @@ pub const Any = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     /// Writes an empty `Any` as `{}`. Writing its payload needs an allocator:
@@ -153,7 +153,7 @@ pub const Duration = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -266,7 +266,7 @@ pub const FieldMask = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -448,7 +448,7 @@ pub const Struct = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -530,7 +530,7 @@ pub const Value = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -638,7 +638,7 @@ pub const ListValue = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -698,7 +698,7 @@ pub const Timestamp = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -878,7 +878,7 @@ pub const DoubleValue = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -924,7 +924,7 @@ pub const FloatValue = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -970,7 +970,7 @@ pub const Int64Value = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1019,7 +1019,7 @@ pub const UInt64Value = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1068,7 +1068,7 @@ pub const Int32Value = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1106,7 +1106,7 @@ pub const UInt32Value = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1144,7 +1144,7 @@ pub const BoolValue = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1182,7 +1182,7 @@ pub const StringValue = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1220,7 +1220,7 @@ pub const BytesValue = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
 
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
@@ -1260,10 +1260,10 @@ pub const Empty = struct {
         return protobuf.json.decode(@This(), input, options, allocator);
     }
     pub fn jsonEncode(self: @This(), options: std.json.Stringify.Options, pb_options: protobuf.json.Options, allocator: std.mem.Allocator) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, .{});
     }
     pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, .{});
     }
 };
 

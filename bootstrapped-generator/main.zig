@@ -56,6 +56,35 @@ const GenerationContext = struct {
     /// Accept the in-development `edition = "UNSTABLE"`, whose features may
     /// change in any protobuf release. protoc also needs `--experimental_editions`.
     experimental_editions: bool,
+    /// Paths of the options files (`options=<path>` parameters, one per
+    /// file), read relative to the directory protoc runs in.
+    options_paths: std.ArrayList([]const u8) = .empty,
+    /// Options of the options files, by full field name ("pkg.Message.field").
+    file_field_options: std.StringHashMap(FileFieldOptions),
+    /// map of package names to the JSON converters that the fields of the
+    /// package use: the `json_options` of its generated file.
+    package_json_converters: std.StringHashMap(std.ArrayList(JsonConverter)),
+
+    /// A `json_converter key=Module` line: the fields with `json_override=key`
+    /// in the same options file are converted by the module imported as
+    /// `Module`.
+    const JsonConverter = struct {
+        key: []const u8,
+        module: []const u8,
+    };
+
+    /// Options that the options file sets on a field.
+    const FileFieldOptions = struct {
+        /// The options file that sets the options.
+        path: []const u8,
+        json_override: ?[]const u8 = null,
+        /// Module of the `json_override` converter, declared in `path`.
+        json_converter_module: ?[]const u8 = null,
+        /// Whether a generated field has this name. Options of fields that
+        /// do not exist are reported, as a misspelled name would else be
+        /// ignored.
+        used: bool = false,
+    };
 
     /// Helper struct for working with SourceCodeInfo
     const SourceCodeInfo = struct {
@@ -126,6 +155,8 @@ const GenerationContext = struct {
             .extensions = .init(allocator),
             .preserve_unknown_fields = false,
             .experimental_editions = false,
+            .file_field_options = .init(allocator),
+            .package_json_converters = .init(allocator),
         };
 
         try ctx.parseParameter(allocator);
@@ -163,6 +194,11 @@ const GenerationContext = struct {
                 continue;
             }
 
+            if (std.mem.startsWith(u8, param, "options=")) {
+                try self.options_paths.append(allocator, param["options=".len..]);
+                continue;
+            }
+
             self.res.@"error" = try std.fmt.allocPrint(
                 allocator,
                 "unsupported protoc-gen-zig parameter: {s}",
@@ -179,7 +215,149 @@ const GenerationContext = struct {
         return if (self.experimental_editions) .EDITION_UNSTABLE else maximum_edition;
     }
 
+    /// Reads the options file, if there is one. A line is either a JSON
+    /// converter, `json_converter key=Module`, or a full field name followed
+    /// by `key=value` options; `#` starts a comment:
+    ///
+    ///     # bytes written as hex in JSON, by the module imported as "Hex"
+    ///     json_converter hex=Hex
+    ///     my.pkg.Message.field json_override=hex
+    fn loadOptionsFiles(self: *GenerationContext, io: std.Io, allocator: std.mem.Allocator) !void {
+        for (self.options_paths.items) |path| {
+            try self.loadOptionsFile(io, allocator, path);
+            if (self.res.@"error" != null) return;
+        }
+    }
+
+    /// Reads one options file. Its `json_converter` keys only apply to its
+    /// own fields: another options file may give a key another module.
+    fn loadOptionsFile(self: *GenerationContext, io: std.Io, allocator: std.mem.Allocator, path: []const u8) !void {
+        var json_converters: std.ArrayList(JsonConverter) = .empty;
+        var fields: std.ArrayList([]const u8) = .empty;
+        const content = std.Io.Dir.cwd().readFileAlloc(io, path, allocator, .limited(16 << 20)) catch |err| {
+            self.res.@"error" = try std.fmt.allocPrint(allocator, "cannot read the options file {s}: {t}", .{ path, err });
+            return;
+        };
+        var lines = std.mem.splitScalar(u8, content, '\n');
+        var line_number: usize = 0;
+        while (lines.next()) |raw_line| {
+            line_number += 1;
+            const line = if (std.mem.indexOfScalar(u8, raw_line, '#')) |i| raw_line[0..i] else raw_line;
+            var words = std.mem.tokenizeAny(u8, line, " \t\r");
+            const first = words.next() orelse continue;
+
+            if (std.mem.eql(u8, first, "json_converter")) {
+                const word = words.next() orelse "";
+                const eq = std.mem.indexOfScalar(u8, word, '=');
+                if (eq == null or words.next() != null) {
+                    self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: expected json_converter key=Module", .{ path, line_number });
+                    return;
+                }
+                const key = word[0..eq.?];
+                const module = word[eq.? + 1 ..];
+                // The key names a field of `json_options.converters`.
+                if (!isIdentifier(key)) {
+                    self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: the key of a json_converter must be an identifier, found '{s}'", .{ path, line_number, key });
+                    return;
+                }
+                // The module is written in a string literal: `@import("Module")`.
+                if (module.len == 0 or std.mem.indexOfAny(u8, module, "\"\\") != null) {
+                    self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: invalid module name '{s}'", .{ path, line_number, module });
+                    return;
+                }
+                for (json_converters.items) |c| if (std.mem.eql(u8, c.key, key)) {
+                    self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: json_converter {s} is already declared", .{ path, line_number, key });
+                    return;
+                };
+                try json_converters.append(allocator, .{ .key = key, .module = module });
+                continue;
+            }
+
+            const field_name = first;
+            const entry = try self.file_field_options.getOrPut(field_name);
+            if (!entry.found_existing) {
+                entry.value_ptr.* = .{ .path = path };
+                try fields.append(allocator, field_name);
+            } else if (!std.mem.eql(u8, entry.value_ptr.path, path)) {
+                self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: {s} already has options in {s}", .{ path, line_number, field_name, entry.value_ptr.path });
+                return;
+            }
+            var any = false;
+            while (words.next()) |word| {
+                any = true;
+                const eq = std.mem.indexOfScalar(u8, word, '=') orelse {
+                    self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: expected key=value, found '{s}'", .{ path, line_number, word });
+                    return;
+                };
+                const key = word[0..eq];
+                const value = word[eq + 1 ..];
+                if (std.mem.eql(u8, key, "json_override")) {
+                    // The value names a json_converter, checked below.
+                    if (!isIdentifier(value)) {
+                        self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: json_override must be an identifier, found '{s}'", .{ path, line_number, value });
+                        return;
+                    }
+                    entry.value_ptr.json_override = value;
+                } else {
+                    self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: unknown option '{s}'", .{ path, line_number, key });
+                    return;
+                }
+            }
+            if (!any) {
+                self.res.@"error" = try std.fmt.allocPrint(allocator, "{s}:{d}: no option for {s}", .{ path, line_number, field_name });
+                return;
+            }
+        }
+
+        // Every json_override names a converter of the same file, which may
+        // be declared after the fields that use it.
+        for (fields.items) |field_name| {
+            const options = self.file_field_options.getPtr(field_name).?;
+            const key = options.json_override orelse continue;
+            for (json_converters.items) |c| {
+                if (std.mem.eql(u8, c.key, key)) {
+                    options.json_converter_module = c.module;
+                    break;
+                }
+            } else {
+                self.res.@"error" = try std.fmt.allocPrint(allocator, "options file {s}: {s} has json_override={s}, and no line `json_converter {s}=<module>` declares it", .{ path, field_name, key, key });
+                return;
+            }
+        }
+    }
+
+    /// The `json_options` declaration of a generated file: the JSON converters
+    /// that its fields use, given by its generated methods to `protobuf.json`.
+    fn jsonOptionsDeclaration(allocator: std.mem.Allocator, json_converters: []const JsonConverter) ![]const u8 {
+        var converters: std.ArrayList(u8) = .empty;
+        for (json_converters, 0..) |c, i| {
+            try converters.appendSlice(allocator, if (i == 0) " " else ", ");
+            try converters.appendSlice(allocator, try std.fmt.allocPrint(allocator, ".{s} = @import(\"{s}\")", .{ c.key, c.module }));
+        }
+        if (json_converters.len > 0) try converters.append(allocator, ' ');
+        return std.fmt.allocPrint(allocator, "const json_options = .{{ .converters = .{{{s}}} }};\n", .{converters.items});
+    }
+
+    fn isIdentifier(s: []const u8) bool {
+        if (s.len == 0 or std.ascii.isDigit(s[0])) return false;
+        for (s) |c| if (!std.ascii.isAlphanumeric(c) and c != '_') return false;
+        return true;
+    }
+
+    /// Reports the options of the options file that name no generated field.
+    fn checkOptionsFileUsed(self: *GenerationContext, allocator: std.mem.Allocator) !void {
+        var it = self.file_field_options.iterator();
+        while (it.next()) |entry| {
+            if (!entry.value_ptr.used) {
+                self.res.@"error" = try std.fmt.allocPrint(allocator, "options file {s}: no field named {s} in the generated files", .{ entry.value_ptr.path, entry.key_ptr.* });
+                return;
+            }
+        }
+    }
+
     pub fn processRequest(self: *GenerationContext, io: std.Io, allocator: std.mem.Allocator) !void {
+        if (self.res.@"error" != null) return;
+        try self.loadOptionsFiles(io, allocator);
         if (self.res.@"error" != null) return;
 
         for (self.req.proto_file.items) |file| {
@@ -221,6 +399,9 @@ const GenerationContext = struct {
             try self.printFileDeclarations(io, allocator, name, file);
         }
 
+        try self.checkOptionsFileUsed(allocator);
+        if (self.res.@"error" != null) return;
+
         var it = self.fqn_lines.iterator();
         while (it.next()) |entry| {
             var ret: plugin.CodeGeneratorResponse.File = .{};
@@ -228,6 +409,16 @@ const GenerationContext = struct {
 
             ret.name = try allocator.dupe(u8, packageToFileName(entry.key_ptr.*, &name_buf));
             ret.content = try std.mem.concat(allocator, u8, entry.value_ptr.*.items);
+            // Only the converters that the fields of the file use: a module
+            // compiling the file needs to provide no other.
+            const json_converters = if (self.package_json_converters.get(entry.key_ptr.*)) |list| list.items else &.{};
+            ret.content = try std.mem.replaceOwned(
+                u8,
+                allocator,
+                ret.content.?,
+                "const fd = protobuf.fd;\n",
+                try std.mem.concat(allocator, u8, &.{ "const fd = protobuf.fd;\n", try jsonOptionsDeclaration(allocator, json_converters) }),
+            );
             if (try self.packageExtensionsDeclaration(allocator, entry.key_ptr.*)) |declaration| {
                 ret.content = try std.mem.concat(allocator, u8, &.{ ret.content.?, declaration });
             }
@@ -249,6 +440,16 @@ const GenerationContext = struct {
                     ret.content.?,
                     "const fd = protobuf.fd;\n",
                     "const fd = protobuf.fd;\nconst fdf = protobuf.fdf;\n",
+                );
+            }
+            // Only files with fields given options by the options file need `fdo`.
+            if (std.mem.indexOf(u8, ret.content.?, "fdo(") != null) {
+                ret.content = try std.mem.replaceOwned(
+                    u8,
+                    allocator,
+                    ret.content.?,
+                    "const fd = protobuf.fd;\n",
+                    "const fd = protobuf.fd;\nconst fdo = protobuf.fdo;\n",
                 );
             }
 
@@ -911,17 +1112,80 @@ const GenerationContext = struct {
         return try std.fmt.allocPrint(allocator, ".{{ {s} }}", .{joined});
     }
 
+    /// Adds the converter of `options` to the `json_options` of the generated
+    /// file of `package`. Reports a key that two fields of the package give
+    /// two different modules, from two options files.
+    fn useJsonConverter(
+        self: *GenerationContext,
+        allocator: std.mem.Allocator,
+        package: []const u8,
+        field_fqn: []const u8,
+        options: *const FileFieldOptions,
+    ) !void {
+        const key = options.json_override orelse return;
+        const module = options.json_converter_module.?;
+        const entry = try self.package_json_converters.getOrPut(package);
+        if (!entry.found_existing) entry.value_ptr.* = .empty;
+        for (entry.value_ptr.items) |c| {
+            if (!std.mem.eql(u8, c.key, key)) continue;
+            if (!std.mem.eql(u8, c.module, module) and self.res.@"error" == null) {
+                self.res.@"error" = try std.fmt.allocPrint(
+                    allocator,
+                    "options file {s}: {s} has json_override={s}, the module {s}, but other fields of package {s} use the key {s} for the module {s}: use another key",
+                    .{ options.path, field_fqn, key, module, package, key, c.module },
+                );
+            }
+            return;
+        }
+        try entry.value_ptr.append(allocator, .{ .key = key, .module = module });
+    }
+
+    /// Whether a field of `message` has a `json_override` in an options file.
+    fn hasJsonOverride(self: *GenerationContext, allocator: std.mem.Allocator, message_fqn: FullName, message: descriptor.DescriptorProto) !bool {
+        for (message.field.items) |f| {
+            const field_fqn = try message_fqn.append(allocator, f.name.?);
+            if (self.file_field_options.get(field_fqn.buf)) |o| if (o.json_override != null) return true;
+        }
+        return false;
+    }
+
     fn generateFieldDescriptor(
         self: *GenerationContext,
         allocator: std.mem.Allocator,
         lines: *std.ArrayList([]const u8),
+        file: descriptor.FileDescriptorProto,
+        message_fqn: FullName,
         message: descriptor.DescriptorProto,
         field: descriptor.FieldDescriptorProto,
         features: Features,
     ) !void {
         const name = try escapeName(allocator, field.name.?);
         const descStr = try self.getFieldTypeDescriptor(allocator, field, features);
-        const line = if (try self.getFieldFeatures(allocator, message, field, features)) |featuresStr|
+        const field_fqn = try message_fqn.append(allocator, field.name.?);
+        const file_options: ?*FileFieldOptions = self.file_field_options.getPtr(field_fqn.buf);
+        if (file_options) |o| {
+            o.used = true;
+            // protobuf.json reads the options of the fields of the message,
+            // not of the members of its oneofs (proto3 `optional` fields are
+            // fields of the message).
+            if (field.oneof_index != null and self.amountOfElementsInOneofUnion(message, field.oneof_index) > 1) {
+                if (self.res.@"error" == null) self.res.@"error" = try std.fmt.allocPrint(
+                    allocator,
+                    "options file {s}: {s} is a member of a oneof, which cannot have json_override yet",
+                    .{ o.path, field_fqn.buf },
+                );
+            }
+            try self.useJsonConverter(allocator, file.package.?, field_fqn.buf, o);
+        }
+        const line = if (file_options) |o| line: {
+            const featuresStr = try self.getFieldFeatures(allocator, message, field, features) orelse ".{}";
+            // `json_override` is checked to be an identifier when read.
+            break :line try std.fmt.allocPrint(
+                allocator,
+                "        .{s} = fdo({?d}, {s}, {s}, .{{ .json_override = \"{s}\" }}),\n",
+                .{ name, field.number, descStr, featuresStr, o.json_override.? },
+            );
+        } else if (try self.getFieldFeatures(allocator, message, field, features)) |featuresStr|
             try std.fmt.allocPrint(allocator, "        .{s} = fdf({?d}, {s}, {s}),\n", .{ name, field.number, descStr, featuresStr })
         else
             try std.fmt.allocPrint(allocator, "        .{s} = fd({?d}, {s}),\n", .{ name, field.number, descStr });
@@ -1148,7 +1412,7 @@ const GenerationContext = struct {
                     for (m.field.items) |field| {
                         const f: descriptor.FieldDescriptorProto = field;
                         if (f.oneof_index orelse -1 == @as(i32, @intCast(i))) {
-                            try self.generateFieldDescriptor(allocator, lines, m, f, message_features.forField(file, m, f));
+                            try self.generateFieldDescriptor(allocator, lines, file, messageFqn, m, f, message_features.forField(file, m, f));
                         }
                     }
 
@@ -1178,7 +1442,7 @@ const GenerationContext = struct {
             // first print fields
             for (m.field.items) |f| {
                 if (f.oneof_index == null or self.amountOfElementsInOneofUnion(m, f.oneof_index) == 1) {
-                    try self.generateFieldDescriptor(allocator, lines, m, f, message_features.forField(file, m, f));
+                    try self.generateFieldDescriptor(allocator, lines, file, messageFqn, m, f, message_features.forField(file, m, f));
                 }
             }
 
@@ -1204,6 +1468,18 @@ const GenerationContext = struct {
                 \\
             );
 
+            // protobuf.json writes a nested message with the converters of
+            // its own file, read from this declaration.
+            if (try self.hasJsonOverride(allocator, messageFqn, m)) {
+                if (self.definesMember(m, "_json_options")) try self.reportMemberClash(allocator, messageFqn, "_json_options");
+                try lines.append(allocator,
+                    \\
+                    \\    /// The JSON converters of the fields of this message, which
+                    \\    /// `protobuf.json` uses when the message is nested in another.
+                    \\    pub const _json_options = json_options;
+                    \\
+                );
+            }
             try self.generateDefaults(allocator, lines, messageFqn, file, m, message_features);
             try self.generateExtensionsInfo(allocator, lines, file, m);
             try self.generateMessageOptions(allocator, lines, file, messageFqn, m);
@@ -1265,7 +1541,7 @@ const GenerationContext = struct {
                 \\        pb_options: protobuf.json.Options,
                 \\        allocator: std.mem.Allocator,
                 \\    ) ![]const u8 {{
-                \\        return protobuf.json.encode(self, options, pb_options, allocator);
+                \\        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
                 \\    }}
                 \\
                 \\    /// This method is used by std.json
@@ -1275,7 +1551,7 @@ const GenerationContext = struct {
                 \\        source: anytype,
                 \\        options: std.json.ParseOptions,
                 \\    ) !@This() {{
-                \\        return protobuf.json.parse(@This(), allocator, source, options);
+                \\        return protobuf.json.parse(@This(), allocator, source, options, json_options);
                 \\    }}
                 \\
                 \\}};

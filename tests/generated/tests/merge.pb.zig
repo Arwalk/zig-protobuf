@@ -4,6 +4,7 @@ const std = @import("std");
 
 const protobuf = @import("protobuf");
 const fd = protobuf.fd;
+const json_options = .{ .converters = .{} };
 
 pub const Leaf = struct {
     v: ?i32 = null,
@@ -70,7 +71,7 @@ pub const Leaf = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -80,7 +81,7 @@ pub const Leaf = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -173,7 +174,7 @@ pub const Node = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -183,6 +184,6 @@ pub const Node = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };

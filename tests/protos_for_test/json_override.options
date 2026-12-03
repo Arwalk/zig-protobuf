@@ -1,0 +1,10 @@
+# Options of the fields of json_override.proto, read by the generator.
+# The fields with json_override=hex are written and read in JSON by the
+# module imported as "Hex" (tests/json_converters/hex.zig, see build.zig).
+json_converter hex=Hex
+
+tests.json_override.Record.id     json_override=hex
+tests.json_override.Record.mask   json_override=hex
+tests.json_override.Record.tag    json_override=hex
+tests.json_override.Inner.digest  json_override=hex
+tests.json_override.Lists.ids     json_override=hex

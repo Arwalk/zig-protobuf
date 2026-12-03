@@ -4,6 +4,7 @@ const std = @import("std");
 
 const protobuf = @import("protobuf");
 const fd = protobuf.fd;
+const json_options = .{ .converters = .{} };
 /// import package google.protobuf
 const google_protobuf = @import("../protobuf.pb.zig");
 
@@ -70,7 +71,7 @@ pub const Version = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -80,7 +81,7 @@ pub const Version = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -149,7 +150,7 @@ pub const CodeGeneratorRequest = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -159,7 +160,7 @@ pub const CodeGeneratorRequest = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -249,7 +250,7 @@ pub const CodeGeneratorResponse = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -259,7 +260,7 @@ pub const CodeGeneratorResponse = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -312,7 +313,7 @@ pub const CodeGeneratorResponse = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -322,7 +323,7 @@ pub const CodeGeneratorResponse = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 

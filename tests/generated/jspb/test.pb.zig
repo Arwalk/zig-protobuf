@@ -5,6 +5,7 @@ const std = @import("std");
 const protobuf = @import("protobuf");
 const fd = protobuf.fd;
 const fdf = protobuf.fdf;
+const json_options = .{ .converters = .{} };
 /// import package google.protobuf
 const google_protobuf = @import("../google/protobuf.pb.zig");
 
@@ -71,7 +72,7 @@ pub const Empty = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -81,7 +82,7 @@ pub const Empty = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -141,7 +142,7 @@ pub const EnumContainer = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -151,7 +152,7 @@ pub const EnumContainer = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -215,7 +216,7 @@ pub const Simple1 = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -225,7 +226,7 @@ pub const Simple1 = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -288,7 +289,7 @@ pub const Simple2 = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -298,7 +299,7 @@ pub const Simple2 = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -364,7 +365,7 @@ pub const SpecialCases = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -374,7 +375,7 @@ pub const SpecialCases = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -449,7 +450,7 @@ pub const OptionalFields = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -459,7 +460,7 @@ pub const OptionalFields = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -512,7 +513,7 @@ pub const OptionalFields = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -522,7 +523,7 @@ pub const OptionalFields = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -594,7 +595,7 @@ pub const HasExtensions = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -604,7 +605,7 @@ pub const HasExtensions = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -679,7 +680,7 @@ pub const Complex = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -689,7 +690,7 @@ pub const Complex = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -742,7 +743,7 @@ pub const Complex = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -752,7 +753,7 @@ pub const Complex = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -816,7 +817,7 @@ pub const IsExtension = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -826,7 +827,7 @@ pub const IsExtension = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -890,7 +891,7 @@ pub const IndirectExtension = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -900,7 +901,7 @@ pub const IndirectExtension = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -985,7 +986,7 @@ pub const DefaultValues = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -995,7 +996,7 @@ pub const DefaultValues = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1075,7 +1076,7 @@ pub const FloatingPointFields = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1085,7 +1086,7 @@ pub const FloatingPointFields = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1161,7 +1162,7 @@ pub const TestClone = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1171,7 +1172,7 @@ pub const TestClone = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1233,7 +1234,7 @@ pub const CloneExtension = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1243,7 +1244,7 @@ pub const CloneExtension = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1307,7 +1308,7 @@ pub const TestGroup = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1317,7 +1318,7 @@ pub const TestGroup = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1385,7 +1386,7 @@ pub const TestReservedNames = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1395,7 +1396,7 @@ pub const TestReservedNames = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1453,7 +1454,7 @@ pub const TestReservedNamesExtension = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1463,7 +1464,7 @@ pub const TestReservedNamesExtension = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1591,7 +1592,7 @@ pub const TestMessageWithOneof = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1601,7 +1602,7 @@ pub const TestMessageWithOneof = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1663,7 +1664,7 @@ pub const TestEndsWithBytes = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -1673,7 +1674,7 @@ pub const TestEndsWithBytes = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -1767,7 +1768,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -1777,7 +1778,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -1842,7 +1843,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -1852,7 +1853,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -1917,7 +1918,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -1927,7 +1928,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -1992,7 +1993,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2002,7 +2003,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2067,7 +2068,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2077,7 +2078,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2142,7 +2143,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2152,7 +2153,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2217,7 +2218,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2227,7 +2228,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2292,7 +2293,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2302,7 +2303,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2367,7 +2368,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2377,7 +2378,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2442,7 +2443,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2452,7 +2453,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2517,7 +2518,7 @@ pub const TestMapFieldsNoBinary = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2527,7 +2528,7 @@ pub const TestMapFieldsNoBinary = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2580,7 +2581,7 @@ pub const TestMapFieldsNoBinary = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -2590,7 +2591,7 @@ pub const TestMapFieldsNoBinary = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -2650,7 +2651,7 @@ pub const MapValueMessageNoBinary = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -2660,7 +2661,7 @@ pub const MapValueMessageNoBinary = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 
@@ -2726,7 +2727,7 @@ pub const Deeply = struct {
                 pb_options: protobuf.json.Options,
                 allocator: std.mem.Allocator,
             ) ![]const u8 {
-                return protobuf.json.encode(self, options, pb_options, allocator);
+                return protobuf.json.encode(self, options, pb_options, allocator, json_options);
             }
 
             /// This method is used by std.json
@@ -2736,7 +2737,7 @@ pub const Deeply = struct {
                 source: anytype,
                 options: std.json.ParseOptions,
             ) !@This() {
-                return protobuf.json.parse(@This(), allocator, source, options);
+                return protobuf.json.parse(@This(), allocator, source, options, json_options);
             }
         };
 
@@ -2789,7 +2790,7 @@ pub const Deeply = struct {
             pb_options: protobuf.json.Options,
             allocator: std.mem.Allocator,
         ) ![]const u8 {
-            return protobuf.json.encode(self, options, pb_options, allocator);
+            return protobuf.json.encode(self, options, pb_options, allocator, json_options);
         }
 
         /// This method is used by std.json
@@ -2799,7 +2800,7 @@ pub const Deeply = struct {
             source: anytype,
             options: std.json.ParseOptions,
         ) !@This() {
-            return protobuf.json.parse(@This(), allocator, source, options);
+            return protobuf.json.parse(@This(), allocator, source, options, json_options);
         }
     };
 
@@ -2852,7 +2853,7 @@ pub const Deeply = struct {
         pb_options: protobuf.json.Options,
         allocator: std.mem.Allocator,
     ) ![]const u8 {
-        return protobuf.json.encode(self, options, pb_options, allocator);
+        return protobuf.json.encode(self, options, pb_options, allocator, json_options);
     }
 
     /// This method is used by std.json
@@ -2862,7 +2863,7 @@ pub const Deeply = struct {
         source: anytype,
         options: std.json.ParseOptions,
     ) !@This() {
-        return protobuf.json.parse(@This(), allocator, source, options);
+        return protobuf.json.parse(@This(), allocator, source, options, json_options);
     }
 };
 

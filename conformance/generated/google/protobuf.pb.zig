@@ -4,6 +4,7 @@ const std = @import("std");
 
 const protobuf = @import("protobuf");
 const fd = protobuf.fd;
+const json_options = .{ .converters = .{} };
 
 pub const Any = protobuf.wkt.Any;
 

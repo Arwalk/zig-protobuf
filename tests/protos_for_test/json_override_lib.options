@@ -1,0 +1,6 @@
+# Options of json_override_lib.proto, as a library would ship them. The key
+# hex is also used by json_override.options, for another module: keys only
+# apply to the fields of their own options file.
+json_converter hex=HexUpper
+
+tests.json_override_lib.Digest.value  json_override=hex

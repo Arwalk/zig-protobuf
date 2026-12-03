@@ -75,6 +75,7 @@ pub const RunProtocStep = struct {
     fmt_step: *std.Build.Step.Fmt,
     preserve_unknown_fields: bool = false,
     experimental_editions: bool = false,
+    options_files: []std.Build.LazyPath = &.{},
 
     pub const base_id = .protoc;
 
@@ -95,6 +96,12 @@ pub const RunProtocStep = struct {
         /// When true, accept the in-development `edition = "UNSTABLE"`, whose
         /// features may change in any protobuf release. Defaults to false.
         experimental_editions: bool = false,
+        /// Files of options that the `.proto` files do not hold, passed to
+        /// the generator as `--zig_opt=options=<path>`: JSON converters,
+        /// `json_converter hex=Hex`, and the fields that use them,
+        /// `my.pkg.Message.field json_override=hex`. A library can ship its
+        /// own, for the projects that generate code from its `.proto` files.
+        options_files: []const std.Build.LazyPath = &.{},
     };
 
     pub const StepErr = error{
@@ -141,6 +148,7 @@ pub const RunProtocStep = struct {
             .fmt_step = fmt_step,
             .preserve_unknown_fields = options.preserve_unknown_fields,
             .experimental_editions = options.experimental_editions,
+            .options_files = dupeLazyPaths(owner, options.options_files),
         };
         return self;
     }
@@ -197,6 +205,8 @@ pub const RunProtocStep = struct {
         else
             "--zig_out=";
         run.addPrefixedDirectoryArg(zig_out_prefix, options.destination_directory);
+        // A file argument, so that the step reruns when the file changes.
+        for (options.options_files) |file| run.addPrefixedFileArg("--zig_opt=options=", file);
 
         for (options.include_directories) |include_directory| {
             run.addArg("-I");

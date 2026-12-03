@@ -105,7 +105,7 @@ pub fn Extension(
                 source: anytype,
                 parse_options: std.json.ParseOptions,
             ) !@This() {
-                return json.parse(@This(), allocator, source, parse_options);
+                return json.parse(@This(), allocator, source, parse_options, .{});
             }
         };
 
@@ -182,7 +182,7 @@ pub fn Extension(
             defer protobuf.deinit(allocator, &holder);
             // Minified, the holder is `{"value":<extension value>}`, or `{}`
             // for a repeated extension without elements.
-            const text = try json.encode(holder, .{}, json_options, allocator);
+            const text = try json.encode(holder, .{}, json_options, allocator, .{});
             defer allocator.free(text);
             const prefix = "{\"value\":";
             if (!std.mem.startsWith(u8, text, prefix)) return null;

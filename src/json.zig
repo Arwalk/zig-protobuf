@@ -16,19 +16,185 @@ pub const Options = struct {
     extensions: ?*const protobuf.ExtensionRegistry = null,
 };
 
+/// The field a JSON override converter converts, given to its functions.
+///
+/// A converter is a type, usually a module: the options file of the generator
+/// declares it with `json_converter key=Module`, and the generated code puts
+/// `@import("Module")` in the `converters` of the `json_options` of each file.
+/// The fields with `json_override=key` use it. It declares:
+///
+///     pub fn encode(comptime f: FieldContext, value: f.Value, jws: *std.json.Stringify) std.json.Stringify.Error!void
+///     pub fn decode(comptime f: FieldContext, allocator: std.mem.Allocator, value: std.json.Value) std.json.ParseFromValueError!f.Value
+///
+/// `encode` writes exactly one JSON value, and is only called for a field
+/// that is present (as any other field, a default value is not written).
+/// `decode` gets the field's JSON value, never `null`: `null` leaves the
+/// field at its default. Its result must not point into `value`, whose
+/// strings may point into the input: copy them with `allocator`.
+pub const FieldContext = struct {
+    /// The message holding the field.
+    Message: type,
+    /// Name of the field in `Message`.
+    field_name: []const u8,
+    descriptor: protobuf.FieldDescriptor,
+    /// Type of the value converted: the type of the field, without the
+    /// optional of a field with explicit presence.
+    Value: type,
+};
+
+fn fieldContext(
+    comptime Message: type,
+    comptime field_name: []const u8,
+    comptime descriptor: protobuf.FieldDescriptor,
+) FieldContext {
+    switch (descriptor.ftype) {
+        .scalar, .@"enum", .submessage => {},
+        .repeated, .packed_repeated, .oneof => @compileError(@typeName(Message) ++ "." ++ field_name ++
+            ": json_override is not supported yet on repeated, map and oneof fields"),
+    }
+    const Field = @FieldType(Message, field_name);
+    return .{
+        .Message = Message,
+        .field_name = field_name,
+        .descriptor = descriptor,
+        .Value = switch (@typeInfo(Field)) {
+            .optional => |o| o.child,
+            else => Field,
+        },
+    };
+}
+
+const encode_signature = "pub fn encode(comptime f: protobuf.json.FieldContext, value: f.Value, jws: *std.json.Stringify) std.json.Stringify.Error!void";
+const decode_signature = "pub fn decode(comptime f: protobuf.json.FieldContext, allocator: std.mem.Allocator, value: std.json.Value) std.json.ParseFromValueError!f.Value";
+
+/// The `converters` of `json_options`, none when it has no such field.
+fn convertersOf(comptime json_options: anytype) @TypeOf(if (@hasField(@TypeOf(json_options), "converters")) json_options.converters else .{}) {
+    return if (@hasField(@TypeOf(json_options), "converters")) json_options.converters else .{};
+}
+
+/// The converters for the fields of `Message`, nested in a message encoded
+/// with `current`: those of its own generated file when it has fields with
+/// converters (`_json_options`), as `parse` does through the `jsonParse` of
+/// each message.
+fn convertersFor(comptime Message: type, comptime current: anytype) @TypeOf(if (@hasDecl(Message, "_json_options")) convertersOf(Message._json_options) else current) {
+    return if (@hasDecl(Message, "_json_options")) convertersOf(Message._json_options) else current;
+}
+
+/// The converter of `converters` for the field `f`, checked: a missing
+/// converter, or one with functions of the wrong signature, is a compile
+/// error that names the field.
+fn Converter(comptime converters: anytype, comptime f: FieldContext) type {
+    const key = f.descriptor.options.json_override.?;
+    const field = @typeName(f.Message) ++ "." ++ f.field_name;
+    if (!@hasField(@TypeOf(converters), key)) {
+        @compileError(field ++ " has the option json_override=" ++ key ++ ", and no converter is given for '" ++ key ++
+            "': declare it in the options file of the generator (`json_converter " ++ key ++
+            "=YourModule`), or pass it in the json_options: `.{ .converters = .{ ." ++ key ++ " = YourConverter } }`");
+    }
+    const C = @field(converters, key);
+    if (@TypeOf(C) != type) {
+        @compileError("the JSON override '" ++ key ++ "' must be a type declaring encode and decode, found a value of type " ++ @typeName(@TypeOf(C)));
+    }
+    switch (@typeInfo(C)) {
+        .@"struct", .@"union", .@"enum", .@"opaque" => {},
+        else => @compileError("the JSON override '" ++ key ++ "' must be a type declaring encode and decode, found " ++ @typeName(C)),
+    }
+    const name = "JSON override '" ++ key ++ "' (" ++ @typeName(C) ++ ")";
+    checkParams(C, name, "encode", &.{ FieldContext, f.Value, *std.json.Stringify }, encode_signature);
+    checkParams(C, name, "decode", &.{ FieldContext, std.mem.Allocator, std.json.Value }, decode_signature);
+    // Return types depend on `f`: they are checked for this field.
+    checkReturn(
+        name ++ ".encode, for " ++ field,
+        @TypeOf(C.encode(f, @as(f.Value, undefined), @as(*std.json.Stringify, undefined))),
+        void,
+        std.json.Stringify.Error,
+        encode_signature,
+    );
+    checkReturn(
+        name ++ ".decode, for " ++ field,
+        @TypeOf(C.decode(f, @as(std.mem.Allocator, undefined), @as(std.json.Value, undefined))),
+        f.Value,
+        std.json.ParseFromValueError,
+        decode_signature,
+    );
+    return C;
+}
+
+fn checkParams(
+    comptime C: type,
+    comptime name: []const u8,
+    comptime fn_name: []const u8,
+    comptime expected: []const type,
+    comptime signature: []const u8,
+) void {
+    const hint = "\n    expected: " ++ signature;
+    if (!@hasDecl(C, fn_name)) {
+        @compileError(name ++ " has no public function '" ++ fn_name ++ "'" ++ hint);
+    }
+    const info = @typeInfo(@TypeOf(@field(C, fn_name)));
+    if (info != .@"fn") @compileError(name ++ "." ++ fn_name ++ " is not a function" ++ hint);
+    const actual = info.@"fn".param_types;
+    if (actual.len != expected.len) {
+        @compileError(std.fmt.comptimePrint("{s}.{s} takes {d} parameters, expected {d}", .{ name, fn_name, actual.len, expected.len }) ++ hint);
+    }
+    for (actual, expected, 1..) |param, want, i| {
+        // A null type is generic (as `f.Value`): checked when it is called.
+        const got = param orelse continue;
+        if (got != want) {
+            @compileError(std.fmt.comptimePrint("{s}.{s}: parameter {d} is a {s}, expected a {s}", .{
+                name, fn_name, i, @typeName(got), @typeName(want),
+            }) ++ hint);
+        }
+    }
+}
+
+fn checkReturn(
+    comptime what: []const u8,
+    comptime R: type,
+    comptime Payload: type,
+    comptime Allowed: type,
+    comptime signature: []const u8,
+) void {
+    const hint = "\n    expected: " ++ signature;
+    const payload = switch (@typeInfo(R)) {
+        .error_union => |eu| eu.payload,
+        else => R,
+    };
+    if (payload != Payload) {
+        @compileError(what ++ " returns " ++ @typeName(R) ++ ", expected a " ++ @typeName(Payload) ++ hint);
+    }
+    const Errors = switch (@typeInfo(R)) {
+        .error_union => |eu| eu.error_set,
+        else => return,
+    };
+    const names = @typeInfo(Errors).error_set.error_names orelse
+        @compileError(what ++ " may return anyerror, expected errors of " ++ @typeName(Allowed) ++ hint);
+    const allowed = @typeInfo(Allowed).error_set.error_names.?;
+    outer: for (names) |n| {
+        for (allowed) |a| if (std.mem.eql(u8, n, a)) continue :outer;
+        @compileError(what ++ " may return error." ++ n ++ ", which std.json does not let through: use one of " ++ @typeName(Allowed) ++ hint);
+    }
+}
+
+/// Decodes a message of type `Self` from the token source: the `jsonParse`
+/// hook of generated messages, which passes the `json_options` of its file
+/// (see `encode`). Nested messages are decoded by their own hook, with the
+/// `json_options` of their own file.
 pub fn parse(
     Self: type,
     allocator: std.mem.Allocator,
     source: anytype,
     options: std.json.ParseOptions,
+    comptime json_options: anytype,
 ) !Self {
     @setEvalBranchQuota(comptime protobuf.evalBranchQuotaFor(Self));
+    const converters = comptime convertersOf(json_options);
 
     // Called by `std.json` directly: the decode gets a state of its own.
     if (comptime !isContextSource(@TypeOf(source.*))) {
         var state: ParseState = .{};
         var wrapped: ContextSource(@TypeOf(source.*)) = .{ .inner = source, .state = &state };
-        return parse(Self, allocator, &wrapped, options);
+        return parse(Self, allocator, &wrapped, options, json_options);
     }
 
     // Messages nest by recursing through here. Input nested deeper than the
@@ -93,10 +259,12 @@ pub fn parse(
                 // Proto3 JSON: null for scalar/repeated/enum fields means "use default", skip it.
                 // Submessage fields may have special null semantics (e.g. google.protobuf.Value
                 // maps JSON null to null_value kind), so we let parseStructField handle them.
+                // A field with a converter takes null as its default too: the
+                // converter never sees null.
                 const skip_null_for_field = comptime blk: {
                     const desc = @field(Self._desc_table, struct_field_name);
                     const tag = @as(std.meta.Tag(@TypeOf(desc.ftype)), desc.ftype);
-                    break :blk tag != .submessage;
+                    break :blk tag != .submessage or desc.options.json_override != null;
                 };
                 if (skip_null_for_field and try source.peekNextTokenType() == .null) {
                     _ = try source.next();
@@ -117,6 +285,7 @@ pub fn parse(
                                 allocator,
                                 source,
                                 options,
+                                converters,
                             );
                             break;
                         },
@@ -132,6 +301,7 @@ pub fn parse(
                     allocator,
                     source,
                     options,
+                    converters,
                 );
                 fields_seen[i] = true;
                 break;
@@ -458,12 +628,18 @@ pub fn decode(
     return decodeWithOptions(T, input, options, .{}, allocator);
 }
 
+/// Encodes `data` to JSON. `json_options` holds what the generated code of
+/// the message knows at compile time: the generated `jsonEncode` passes the
+/// `json_options` of its file, and other callers `.{}`. Its `converters`
+/// write the fields that have a `json_override` option (see `FieldContext`).
 pub fn encode(
     data: anytype,
     std_options: std.json.Stringify.Options,
     pb_options: Options,
     allocator: std.mem.Allocator,
+    comptime json_options: anytype,
 ) ![]u8 {
+    const converters = comptime convertersOf(json_options);
     const DataType = @TypeOf(data);
     @setEvalBranchQuota(comptime protobuf.evalBranchQuotaFor(DataType));
 
@@ -472,7 +648,7 @@ pub fn encode(
         opts: Options,
         allocator: std.mem.Allocator,
         pub fn jsonStringify(self: *const @This(), jws: anytype) !void {
-            return stringifyOpts(DataType, &self.inner, jws, self.opts, self.allocator);
+            return stringifyOpts(converters, DataType, &self.inner, jws, self.opts, self.allocator);
         }
     };
     return std.json.Stringify.valueAlloc(
@@ -483,6 +659,7 @@ pub fn encode(
 }
 
 fn stringifyOpts(
+    comptime converters: anytype,
     Self: type,
     self: *const Self,
     jws: anytype,
@@ -530,7 +707,17 @@ fn stringifyOpts(
             else => true,
         };
 
-        if (field_present) {
+        if (comptime descriptor.options.json_override != null) {
+            // The converter writes the value; presence is decided as for
+            // any other field.
+            const ctx = comptime fieldContext(Self, field_name, descriptor);
+            const C = comptime Converter(converters, ctx);
+            if (field_present) {
+                const value: ctx.Value = if (comptime @typeInfo(Field) == .optional) field_value.? else field_value;
+                try jws.objectField(camel_case_name);
+                try C.encode(ctx, value, jws);
+            }
+        } else if (field_present) {
             // For oneof fields in flat mode, skip writing the container field name.
             // The variant name will be written directly into the parent object by
             // stringify_struct_field_with_options.
@@ -538,6 +725,7 @@ fn stringifyOpts(
                 try jws.objectField(camel_case_name);
             }
             try stringify_struct_field_with_options(
+                converters,
                 field_value,
                 descriptor,
                 jws,
@@ -591,6 +779,7 @@ fn freeAllocated(allocator: std.mem.Allocator, token: std.json.Token) void {
 }
 
 fn stringify_struct_field_with_options(
+    comptime converters: anytype,
     struct_field: anytype,
     field_descriptor: protobuf.FieldDescriptor,
     jws: anytype,
@@ -646,6 +835,7 @@ fn stringify_struct_field_with_options(
                         }
                     }
                     try stringify_struct_field_with_options(
+                        converters,
                         entry.value,
                         @field(Elem._desc_table, "value"),
                         jws,
@@ -664,7 +854,7 @@ fn stringify_struct_field_with_options(
                             else => try print_numeric(el, jws),
                         },
                         .@"enum" => try print_numeric(el, jws),
-                        .submessage => try stringifyOpts(@TypeOf(el), &el, jws, pb_options, allocator),
+                        .submessage => try stringifyOpts(comptime convertersFor(@TypeOf(el), converters), @TypeOf(el), &el, jws, pb_options, allocator),
                     }
                 }
                 try jws.endArray();
@@ -696,9 +886,9 @@ fn stringify_struct_field_with_options(
                         .submessage => {
                             const uf = @field(value, union_field_name);
                             if (comptime @typeInfo(UnionField) == .pointer) {
-                                try stringifyOpts(@typeInfo(UnionField).pointer.child, uf, jws, pb_options, allocator);
+                                try stringifyOpts(comptime convertersFor(@typeInfo(UnionField).pointer.child, converters), @typeInfo(UnionField).pointer.child, uf, jws, pb_options, allocator);
                             } else {
-                                try stringifyOpts(UnionField, &uf, jws, pb_options, allocator);
+                                try stringifyOpts(comptime convertersFor(UnionField, converters), UnionField, &uf, jws, pb_options, allocator);
                             }
                         },
                         .repeated, .packed_repeated => {
@@ -719,9 +909,9 @@ fn stringify_struct_field_with_options(
         .submessage => {
             const V = @TypeOf(value);
             if (comptime @typeInfo(V) == .pointer) {
-                try stringifyOpts(@typeInfo(V).pointer.child, value, jws, pb_options, allocator);
+                try stringifyOpts(comptime convertersFor(@typeInfo(V).pointer.child, converters), @typeInfo(V).pointer.child, value, jws, pb_options, allocator);
             } else {
-                try stringifyOpts(V, &value, jws, pb_options, allocator);
+                try stringifyOpts(comptime convertersFor(V, converters), V, &value, jws, pb_options, allocator);
             }
         },
     }
@@ -776,7 +966,17 @@ fn parseStructField(
     allocator: std.mem.Allocator,
     source: anytype,
     options: std.json.ParseOptions,
+    comptime converters: anytype,
 ) !void {
+    const descriptor: protobuf.FieldDescriptor = @field(T._desc_table, field_name);
+    if (comptime descriptor.options.json_override != null) {
+        // The converter reads the value, parsed as a `std.json.Value`.
+        const ctx = comptime fieldContext(T, field_name, descriptor);
+        const C = comptime Converter(converters, ctx);
+        const json_value = try std.json.innerParse(std.json.Value, allocator, source, options);
+        @field(result.*, field_name) = try C.decode(ctx, allocator, json_value);
+        return;
+    }
     @field(result.*, field_name) = switch (@field(
         T._desc_table,
         field_name,

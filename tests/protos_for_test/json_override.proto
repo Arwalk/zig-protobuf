@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+// Fields written in JSON by converter modules, which json_override.options
+// declares and assigns (see tests/tests_json_override.zig).
+package tests.json_override;
+
+import "json_override_lib.proto";
+
+message Inner {
+  bytes digest = 1;
+}
+
+message Record {
+  bytes id = 1;
+  fixed64 mask = 2;
+  optional bytes tag = 3;
+  string name = 4;
+  // No override: base64, as the protobuf JSON mapping says.
+  bytes raw = 5;
+  Inner inner = 6;
+  // From the "library": written with its own converter.
+  tests.json_override_lib.Digest lib_digest = 7;
+}
+
+// Not supported yet: a json_override on a repeated field is a compile error
+// when the message is encoded or decoded in JSON.
+message Lists {
+  repeated bytes ids = 1;
+}

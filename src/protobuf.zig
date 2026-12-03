@@ -223,6 +223,16 @@ pub const FieldDescriptor = struct {
     field_number: ?u32,
     ftype: FieldType,
     features: Features = .{},
+    options: Options = .{},
+
+    /// Options of the field set by the generator's options file
+    /// (`--zig_opt=options=<path>`), not by the `.proto`.
+    pub const Options = struct {
+        /// Key of the converter that writes and reads the field in JSON, in
+        /// the `converters` of the `json_options` of the generated file
+        /// (see `json.FieldContext`).
+        json_override: ?[]const u8 = null,
+    };
 
     /// Whether the field is a submessage encoded as a group.
     pub fn isDelimited(comptime self: FieldDescriptor) bool {
@@ -258,6 +268,16 @@ pub fn fd(comptime field_number: ?u32, comptime ftype: FieldType) FieldDescripto
 /// Like `fd`, for fields with non-default features.
 pub fn fdf(comptime field_number: ?u32, comptime ftype: FieldType, comptime features: Features) FieldDescriptor {
     return FieldDescriptor{ .field_number = field_number, .ftype = ftype, .features = features };
+}
+
+/// Like `fdf`, for fields with options from the generator's options file.
+pub fn fdo(
+    comptime field_number: ?u32,
+    comptime ftype: FieldType,
+    comptime features: Features,
+    comptime options: FieldDescriptor.Options,
+) FieldDescriptor {
+    return FieldDescriptor{ .field_number = field_number, .ftype = ftype, .features = features, .options = options };
 }
 
 /// Default value of an enum field: its first declared value. For open enums

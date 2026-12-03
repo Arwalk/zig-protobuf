@@ -4,6 +4,7 @@ const std = @import("std");
 
 const protobuf = @import("protobuf");
 const fd = protobuf.fd;
+const json_options = .{ .converters = .{} };
 /// import package proto2_unittest
 const proto2_unittest = @import("proto2_unittest.pb.zig");
 

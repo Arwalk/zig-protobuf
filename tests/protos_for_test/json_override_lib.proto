@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+// Stands for the .proto of a library, with its own options file
+// (json_override_lib.options), imported by json_override.proto.
+package tests.json_override_lib;
+
+message Digest {
+  bytes value = 1;
+}
+
+// No json_override: its generated code needs no converter.
+message Plain {
+  bytes data = 1;
+}

@@ -170,6 +170,14 @@ pub fn build(b: *std.Build) !void {
             }),
         }),
         b.addTest(.{
+            .name = "json_override",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/tests_json_override.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        }),
+        b.addTest(.{
             .name = "upstream_options",
             .root_module = b.createModule(.{
                 .root_source_file = b.path("tests/tests_upstream_options.zig"),
@@ -296,11 +304,64 @@ pub fn build(b: *std.Build) !void {
         },
         .include_directories = &.{b.path("tests/protos_for_test/upstream")},
     });
+    // Fields whose JSON is written by converters, chosen by an options file.
+    const convertJsonOverride = RunProtocStep.createWithGenerator(b, exe, .{
+        .destination_directory = b.path("tests/generated"),
+        .source_files = &.{b.path("tests/protos_for_test/json_override.proto")},
+        .include_directories = &.{b.path("tests/protos_for_test")},
+        // The second one stands for the options file of a library.
+        .options_files = &.{
+            b.path("tests/protos_for_test/json_override.options"),
+            b.path("tests/protos_for_test/json_override_lib.options"),
+        },
+    });
+    // The JSON converter of json_override.proto, which its options file
+    // declares as `json_converter hex=Hex`: the modules compiling the
+    // generated file import it as "Hex".
+    const hex_converter = b.createModule(.{ .root_source_file = b.path("tests/json_converters/hex.zig") });
+    hex_converter.addImport("protobuf", module);
+    // The converter of json_override_lib.proto, from its own options file.
+    const hex_upper_converter = b.createModule(.{ .root_source_file = b.path("tests/json_converters/hex_upper.zig") });
+    hex_upper_converter.addImport("protobuf", module);
+    // Uses of JSON converters that must not compile, with the end of a line of their error.
+    const json_override_errors = [_]struct { []const u8, []const u8 }{
+        .{ "missing_converter", "json_override.pb.Record.id has the option json_override=hex, and no converter is given for 'hex': declare it in the options file of the generator (`json_converter hex=YourModule`), or pass it in the json_options: `.{ .converters = .{ .hex = YourConverter } }`" },
+        .{ "not_a_type", "the JSON override 'hex' must be a type declaring encode and decode, found a value of type comptime_int" },
+        .{ "no_decode", "has no public function 'decode'" },
+        .{ "wrong_param", "decode: parameter 3 is a []const u8, expected a json.dynamic.Value" },
+        .{ "wrong_error", "may return error.NotHex, which std.json does not let through: use one of error{DuplicateField,InvalidCharacter,InvalidEnumTag,InvalidNumber,LengthMismatch,MissingField,OutOfMemory,Overflow,UnexpectedToken,UnknownField}" },
+        .{ "wrong_return", "returns error{DuplicateField,InvalidCharacter,InvalidEnumTag,InvalidNumber,LengthMismatch,MissingField,OutOfMemory,Overflow,UnexpectedToken,UnknownField}!u32, expected a []const u8" },
+        .{ "repeated", "json_override.pb.Lists.ids: json_override is not supported yet on repeated, map and oneof fields" },
+    };
+    for (json_override_errors) |case| {
+        const options = b.addOptions();
+        options.addOption([]const u8, "case", case[0]);
+        const object = b.addObject(.{
+            .name = b.fmt("json_override_error_{s}", .{case[0]}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/json_override_errors.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        object.root_module.addImport("protobuf", module);
+        object.root_module.addImport("Hex", hex_converter);
+        object.root_module.addImport("HexUpper", hex_upper_converter);
+        object.root_module.addOptions("build_options", options);
+        object.expect_errors = .{ .contains = case[1] };
+        object.step.dependOn(convertJsonOverride.step);
+        test_step.dependOn(&object.step);
+    }
+
     for (tests) |test_item| {
         if (!std.mem.eql(u8, "protobuf", test_item.name)) {
             test_item.root_module.addImport("protobuf", module);
         }
         test_item.root_module.addImport("protobuf", module);
+        if (std.mem.eql(u8, "json_override", test_item.name)) {
+            test_item.root_module.addImport("Hex", hex_converter);
+            test_item.root_module.addImport("HexUpper", hex_upper_converter);
+        }
 
         // This creates a build step. It will be visible in the `zig build --help` menu,
         // and can be selected like this: `zig build test`
@@ -312,6 +373,7 @@ pub fn build(b: *std.Build) !void {
         test_item.step.dependOn(convertUnknownFields.step);
         test_item.step.dependOn(convertGoogleAds.step);
         test_item.step.dependOn(convertUpstream.step);
+        test_item.step.dependOn(convertJsonOverride.step);
 
         test_step.dependOn(&run_main_tests.step);
     }
