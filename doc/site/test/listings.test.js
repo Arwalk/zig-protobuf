@@ -2,7 +2,8 @@
 
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { checkPage } = require('../extensions/listings.js')
+const listings = require('../extensions/listings.js')
+const { checkPage } = listings
 
 const lines = (findings) => findings.map((finding) => finding.line)
 
@@ -64,4 +65,53 @@ test('line numbers with CRLF', () => {
 test('each finding says what is wrong', () => {
   const [finding] = checkPage('[source,zig]\n----\nconst x = 1;\n----\n')
   assert.match(finding.message, /include::example\$/)
+})
+
+test('a Markdown fence', () => {
+  assert.deepEqual(lines(checkPage('a\n\n```zig\nconst x = 1;\n```\n')), [3])
+  assert.deepEqual(lines(checkPage('```\ntext\n```\n')), [1])
+})
+
+test('listing and literal paragraphs', () => {
+  assert.deepEqual(lines(checkPage('[listing]\nconst x = 1;\n')), [1])
+  assert.deepEqual(lines(checkPage('[literal]\nconst x = 1;\n')), [1])
+  assert.deepEqual(lines(checkPage('[listing]\n----\nconst x = 1;\n----\n')), [2])
+})
+
+test('a style with an id, a role or an option', () => {
+  assert.deepEqual(lines(checkPage('[source#main.big%linenums,zig]\nconst x = 1;\n')), [1])
+  assert.deepEqual(lines(checkPage('[,zig]\nconst x = 1;\n')), [1])
+})
+
+test('a title, an anchor or a comment above a block', () => {
+  const include = '----\ninclude::example$a.zig[]\n----\n'
+  assert.deepEqual(checkPage('[source,zig]\n.Main\n' + include), [])
+  assert.deepEqual(checkPage('.Main\n[source,zig]\n' + include), [])
+  assert.deepEqual(checkPage('[[main]]\n[source,zig]\n' + include), [])
+  assert.deepEqual(checkPage('[source,zig]\n// a comment\n' + include), [])
+  assert.deepEqual(checkPage('[source,sh]\n.Build\n----\nzig build\n----\n'), [])
+  assert.deepEqual(lines(checkPage('[source,zig]\n.Main\n----\nconst x = 1;\n----\n')), [3])
+})
+
+/** Calls the contentClassified listener with a catalog of `files`, and returns the errors. */
+function classified (files) {
+  const errors = []
+  const listeners = {}
+  const context = {
+    on: (event, listener) => (listeners[event] = listener),
+    getLogger: () => ({ error: (data, message) => errors.push({ path: data.file.path, line: data.line, message }) }),
+  }
+  listings.register.call(context)
+  const contentCatalog = { findBy: ({ family }) => files.filter((file) => file.src.family === family) }
+  listeners.contentClassified({ contentCatalog })
+  return errors.map(({ path, line }) => `${path}:${line}`)
+}
+
+test('pages and partials are checked', () => {
+  const file = (family, path, text) => ({ src: { family, path }, contents: Buffer.from(text) })
+  const code = '----\nconst x = 1;\n----\n'
+  assert.deepEqual(
+    classified([file('page', 'a.adoc', code), file('partial', 'b.adoc', code), file('example', 'c.zig', code)]),
+    ['a.adoc:1', 'b.adoc:1'],
+  )
 })

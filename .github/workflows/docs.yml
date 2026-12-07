@@ -32,7 +32,9 @@ jobs:
       - run: npm test
       # The documentation of this commit: fails on a missing include or on code typed by hand.
       - run: npm run check
-      # The published site, with this commit as master, without deploying it.
+      # The published site, with this commit as master, without deploying it. refs.js only builds
+      # local branches.
+      - run: git show-ref --quiet refs/remotes/origin/zig-master && git branch -f zig-master origin/zig-master || true
       - run: git update-ref refs/heads/master HEAD && npm run site
 
   deploy:
@@ -59,7 +61,7 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      # Antora only reads local branches.
+      # refs.js only builds local branches.
       - run: git show-ref --quiet refs/remotes/origin/zig-master && git branch -f zig-master origin/zig-master || true
       - uses: actions/setup-node@v7
         with:

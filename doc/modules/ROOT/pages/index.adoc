@@ -18,7 +18,7 @@ If you want a version targeting the development version of Zig (Zig's master bra
 `zig-master` branch. It is updated regularly to be compatible, and master is merged into it
 regularly.
 
-Each branch has its own documentation: choose it in the version menu.
+Each version of zig-protobuf has its own documentation: choose it in the version menu.
 
 == Start
 

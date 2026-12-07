@@ -7,10 +7,11 @@ site:
   start_page: ROOT::index.adoc
 antora:
   extensions:
+  # No listings.js: each commit is checked with antora-playbook-check.yml, and a rule made stricter
+  # later must not stop the deploys for the tags that were made before it.
   - require: ./extensions/refs.js
     # Branches and tags not to build, for example a tag whose documentation no longer builds.
     exclude: []
-  - ./extensions/listings.js
   - ./extensions/highlight.js
   - '@antora/collector-extension'
 content:
