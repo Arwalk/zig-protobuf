@@ -60,7 +60,7 @@ const list = (value) => (value == null ? [] : [].concat(value))
 module.exports.selectRefs = selectRefs
 module.exports.annotate = annotate
 
-module.exports.register = function ({ config = {} } = {}) {
+module.exports.register = function ({ config }) {
   const logger = this.getLogger('refs')
   const exclude = list(config.exclude)
 

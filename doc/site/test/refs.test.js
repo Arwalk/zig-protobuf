@@ -83,7 +83,9 @@ function registered (config = {}) {
     getLogger: () => logger,
     updateVariables: (variables) => updates.push(variables),
   }
-  refs.register.call(context, { config })
+  // As Antora does: it only passes the config to a function that declares a parameter.
+  if (refs.register.length) refs.register.call(context, { config })
+  else refs.register.call(context)
   return { listeners, updates }
 }
 
