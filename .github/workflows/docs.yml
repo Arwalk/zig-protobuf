@@ -1,0 +1,75 @@
+name: docs
+on:
+  push:
+    branches:
+      - master
+      - zig-master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+      - zig-master
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: doc/site
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The published site is built from the branches and the tags.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: doc/site/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # The documentation of this commit: fails on a missing include or on code typed by hand.
+      - run: npm run check
+      # The published site, with this commit as master, without deploying it.
+      - run: git update-ref refs/heads/master HEAD && npm run site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # A deploy that started is not cancelled, the next one waits.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: doc/site
+    steps:
+      # Whatever pushed, the site is the one that master's playbook describes.
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      # Antora only reads local branches.
+      - run: git show-ref --quiet refs/remotes/origin/zig-master && git branch -f zig-master origin/zig-master || true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: doc/site/package-lock.json
+      - run: npm ci
+      - run: npm run site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: doc/site/build/site
+      - id: deployment
+        uses: actions/deploy-pages@v5
