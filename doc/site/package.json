@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@antora/collector-extension": "1.0.3",
-    "antora": "3.2.3"
+    "antora": "3.2.3",
+    "shiki": "4.6.1"
   }
 }
