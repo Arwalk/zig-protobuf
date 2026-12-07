@@ -1,0 +1,35 @@
+= zig-protobuf
+
+zig-protobuf implements https://protobuf.dev/[protocol buffers] in Zig, for `proto2`, `proto3`
+and https://protobuf.dev/editions/overview/[editions] (up to edition 2026), including extensions.
+
+== State of the implementation
+
+This project is mature enough to be used in production. It passes the upstream
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/conformance[conformance suite] (protobuf
+v36.2) for the proto2, proto3 and editions test messages, in binary and JSON. The text format is
+not supported.
+
+== Which branch?
+
+The `master` branch always targets the latest stable version of Zig.
+
+If you want a version targeting the development version of Zig (Zig's master branch), use the
+`zig-master` branch. It is updated regularly to be compatible, and master is merged into it
+regularly.
+
+Each branch has its own documentation: choose it in the version menu.
+
+== Start
+
+* xref:getting-started.adoc[] adds zig-protobuf to a project, and decodes and encodes a message.
+* xref:generating-code.adoc[] generates Zig code from `.proto` files.
+
+== Other topics
+
+These topics are not in this site yet. Their code samples are not checked against the code:
+
+* https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/doc/legacy.md[Other documentation]:
+  editions, default values, the update from version 5, extensions, options, cycles and streaming
+  decode.
+* https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/docs/services.md[Service code generation].
