@@ -6,6 +6,7 @@ site:
   start_page: ROOT::index.adoc
 antora:
   extensions:
+  - ./extensions/listings.js
   - '@antora/collector-extension'
 content:
   sources:

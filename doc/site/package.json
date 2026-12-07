@@ -5,7 +5,7 @@
   "scripts": {
     "check": "antora antora-playbook-check.yml",
     "site": "antora antora-playbook.yml",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "@antora/collector-extension": "1.0.3",
