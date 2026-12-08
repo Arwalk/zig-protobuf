@@ -26,6 +26,8 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 * xref:generating-code.adoc[] generates Zig code from `.proto` files.
 * xref:protoc-options.adoc[] lists the options of the generation step.
 
+The xref:attachment$api/index.html[API reference] lists the declarations of the library.
+
 == Topics
 
 * xref:memory.adoc[] explains what the functions allocate, and who frees it.

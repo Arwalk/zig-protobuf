@@ -6,6 +6,13 @@ nav:
 - modules/ROOT/nav.adoc
 ext:
   collector:
+  # The API reference of this version: Zig's autodoc of the library, or a page that says that it
+  # could not be built with the Zig of the documentation build.
+  - run:
+      command: node doc/site/api-docs.js
+    scan:
+      dir: zig-out/docs
+      into: modules/ROOT/attachments/api
   # The pages include code from these sources, which CI builds and runs.
   - scan:
       dir: doc/example

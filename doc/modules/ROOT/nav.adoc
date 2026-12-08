@@ -13,3 +13,4 @@
 * xref:streaming.adoc[]
 * xref:generated-names.adoc[]
 * xref:services.adoc[]
+* xref:attachment$api/index.html[API reference]
