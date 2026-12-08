@@ -1,0 +1,100 @@
+= Extensions
+
+The samples of this page are tests of `samples/extensions.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the message and the extensions of
+`samples/protos/extensions.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/extensions.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=imports,indent=0]
+----
+
+A message that declares extension ranges keeps its extensions in `_extensions`, a
+`protobuf.ExtensionSet` of wire records. They are encoded again as they were decoded, without any
+setup. The set only holds well-formed records: plain bytes cannot be assigned to it, and
+`protobuf.ExtensionSet.fromBytes` validates the bytes it copies:
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=from-bytes,indent=0]
+----
+
+== Set and get an extension
+
+Each extension is a generated `protobuf.Extension` declaration, in the scope (file or message)
+that declares it, here `pb.number`, `pb.text` and `pb.numbers`. Its functions set, get, test and
+clear the extension in a message. The sample compares the encoded bytes with this function:
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=expect-encoded,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=set-get,indent=0]
+----
+
+`get` decodes the extension when you call it, and the caller owns the value that it returns:
+`deinitValue` frees it.
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=owned,indent=0]
+----
+
+A singular extension is `null` when it is not set, and its declared default value is in `default`:
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=default,indent=0]
+----
+
+A repeated extension is a `std.ArrayList`. `get` returns a new list:
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=repeated,indent=0]
+----
+
+== The registry
+
+Some operations must know the extensions, as they need their names and types:
+
+* JSON, where an extension is written as `"[full.name]": value`.
+* The validation of the extensions while decoding, for example of the UTF-8 of their strings, which
+is checked in proto3 and editions files (proto2 strings are not checked).
+
+The generated code of a package that declares extensions has an `extensions` declaration, which
+lists them. Make a registry from these lists (with `++` for several packages), and give it to these
+operations:
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=registry,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=registry-json,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=registry-decode,indent=0]
+----
+
+== Other formats
+
+Messages with `option message_set_wire_format = true` encode their extensions in the MessageSet
+format. The `StreamDecoder` skips extensions, as it skips unknown
+fields.
+
+The `extensions` declaration shares the top-level scope of the file. Thus, a file must not have a
+message, enum, extension or service with the name `extensions`.

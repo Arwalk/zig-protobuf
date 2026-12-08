@@ -1,0 +1,14 @@
+edition = "2023";
+
+package extensions;
+
+message Extendable {
+  int32 regular = 1;
+  extensions 100 to 199;
+}
+
+extend Extendable {
+  int32 number = 100;
+  string text = 101 [default = "none"];
+  repeated int32 numbers = 102;
+}
