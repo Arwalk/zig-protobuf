@@ -1,0 +1,15 @@
+{
+  "name": "zig-protobuf-docs",
+  "private": true,
+  "description": "Builds the documentation site of zig-protobuf with Antora",
+  "scripts": {
+    "check": "antora antora-playbook-check.yml",
+    "site": "antora antora-playbook.yml",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@antora/collector-extension": "1.0.3",
+    "antora": "3.2.3",
+    "shiki": "4.6.1"
+  }
+}

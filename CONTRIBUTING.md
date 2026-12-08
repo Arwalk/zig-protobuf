@@ -188,3 +188,34 @@ GDS advice on PRs:
 ---
 
 Thanks to https://gist.github.com/mikepea/863f63d6e37281e329f8 for the Pull Request Etiquette
+
+
+Documentation site
+===
+
+The documentation site, https://arwalk.github.io/zig-protobuf/, is built with [Antora](https://antora.org/)
+from `doc/`. Its pages are in `doc/modules/ROOT/pages`, and `doc/site` builds it (Node.js 22).
+
+To preview the documentation of your checkout, with its uncommitted changes:
+
+```sh
+cd doc/site
+npm ci
+npm run check
+```
+
+Then open `doc/site/build/site/index.html`. `npm test` runs the tests of the extensions in
+`doc/site/extensions`.
+
+### Code samples
+
+A code block of a page only includes code from a source that CI builds and runs, such as
+`doc/example`, with `include::example$...[]`. A block with code typed in the page fails the build,
+except for shell commands (`sh`, `shell`, `console`). To show a new source, add it to the
+collector in `doc/antora.yml`.
+
+### Versions
+
+The site has a version for `master` and for each `v*` tag that has `doc/antora.yml`, built from
+that ref. Pushing a tag adds its version, and it becomes the default. If the documentation of a
+tag no longer builds, add the tag to `exclude` in `doc/site/antora-playbook.yml`.

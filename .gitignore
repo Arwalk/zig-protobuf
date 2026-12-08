@@ -30,3 +30,6 @@ devenv.lock
 .devenv
 **/zig-pkg/**/*
 .claude
+# Documentation site
+doc/site/node_modules
+doc/site/build

@@ -1,0 +1,42 @@
+# Builds the published site, https://arwalk.github.io/zig-protobuf/, with one version per branch
+# and tag that has the documentation (see extensions/refs.js). The repository must have local
+# branches for the branches below, and its tags.
+site:
+  title: zig-protobuf
+  url: https://arwalk.github.io/zig-protobuf
+  start_page: ROOT::index.adoc
+antora:
+  extensions:
+  # No listings.js: each commit is checked with antora-playbook-check.yml, and a rule made stricter
+  # later must not stop the deploys for the tags that were made before it.
+  - require: ./extensions/refs.js
+    # Branches and tags not to build, for example a tag whose documentation no longer builds.
+    exclude: []
+  - ./extensions/highlight.js
+  - '@antora/collector-extension'
+content:
+  sources:
+  - url: ../..
+    # Add zig-master once its CI builds and runs the code that its documentation shows.
+    branches: [master]
+    tags: v*
+    start_path: doc
+    version:
+      v(*): $1
+      master: dev
+asciidoc:
+  attributes:
+    # The git ref of the version, for `zig fetch` and links to GitHub. refs.js sets it.
+    git-ref: master@
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+  supplemental_files: ./supplemental-ui
+runtime:
+  log:
+    # Not warn: the tags were checked when they were made, and a warning that a later Antora
+    # finds in a tag must not stop every deploy.
+    failure_level: error
+output:
+  dir: ./build/site
