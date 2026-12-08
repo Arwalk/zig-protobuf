@@ -9,7 +9,7 @@ ext:
   # The pages include code from these sources, which CI builds and runs.
   - scan:
       dir: doc/example
-      files: '{build.zig,build.zig.zon,expected_output.txt,proto/**,src/**}'
+      files: '{build.zig,build.zig.zon,expected_output.txt,proto/**,src/**,samples/**}'
       into: modules/ROOT/examples/example
   - scan:
       dir: tests/source_protoc
