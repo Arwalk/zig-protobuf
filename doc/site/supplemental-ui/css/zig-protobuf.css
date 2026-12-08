@@ -1,0 +1,93 @@
+/*
+VOICE   plain technical reference for Zig programmers
+IDEA    the logo: ember and amber on light paper
+PICTURE the logo, in the header and large beside the title of the landing page
+COLOUR  ember #c24100 header, ember #a83a00 links, amber #faa430 marks, paper #f7f6f5 panels
+TYPE    the UI's Roboto, headings at 600
+LAYOUT  Antora's nav and article; landing page: logo and title, the start box, two topic groups
+*/
+
+/* Header. Each override beats the rule of site.css that it replaces: check the specificity. */
+.navbar { background: #c24100; }
+.navbar-brand .navbar-item.navbar-title:first-child {
+  flex: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.navbar-logo { width: 2.1rem; height: 2.1rem; }
+.navbar-brand .navbar-item.search { min-width: 0; }
+.navbar #search-input { border: 0; border-radius: 0.4rem; }
+@media screen and (min-width: 1024px) {
+  .navbar-end > a.navbar-item:hover { background: #a33700; color: #fff; }
+}
+
+/* Keyboard focus: white on the ember bar, ember in the white menu of small screens. */
+.navbar a.navbar-item:focus-visible,
+.navbar .navbar-burger:focus-visible,
+.navbar #search-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media screen and (max-width: 1023.5px) {
+  .navbar .navbar-menu a.navbar-item:focus-visible { outline-color: #a83a00; outline-offset: -2px; }
+}
+
+/* Small screens: the title stays on one line, the search field shrinks. */
+@media screen and (max-width: 420px) {
+  .navbar-brand .navbar-item.navbar-title:first-child { font-size: 0.95rem; gap: 0.4rem; }
+  .navbar-logo { width: 1.8rem; height: 1.8rem; }
+  .navbar #search-input { width: 100%; min-width: 4.5rem; }
+}
+
+/* The article fills the space between the navigation and the table of contents: the theme stops it
+   at 46rem, which leaves a wide empty band on the right and makes the code scroll. */
+@media screen and (min-width: 1024px) {
+  .doc { max-width: 72rem; }
+}
+
+/* Links and headings */
+.doc a, .footer a { color: #a83a00; }
+.doc a:hover, .footer a:hover { color: #7a2a00; }
+.doc h1, .doc h2, .doc h3 { font-weight: 600; }
+
+/* Navigation: the groups are captions, always open. */
+.nav, .nav-panel-explore, .toolbar { background: #f7f6f5; }
+.nav-menu .nav-item[data-depth="0"] > .nav-list { display: block; }
+.nav-menu .nav-item[data-depth="0"] > .nav-item-toggle { display: none; }
+.nav-menu .nav-item[data-depth="0"] > .nav-text { font-weight: 600; color: #4a4848; }
+.nav-item.is-current-page > .nav-link { color: #a83a00; }
+
+/* Code blocks keep the light background of the theme, for the contrast of the highlighting. */
+.doc .listingblock pre:not(.highlight), .doc .literalblock pre, .doc pre.highlight > code {
+  box-shadow: inset 0 0 0 1px #ecebeb;
+}
+body footer.footer { background: #ecebeb; color: #4a4848; }
+
+/* Landing page */
+.home .doc h1.page { display: flex; align-items: center; gap: 1.25rem; font-size: 2.6rem; line-height: 1.05; }
+.home .doc h1.page::before {
+  content: "";
+  flex: none;
+  width: 7rem;
+  height: 7rem;
+  background: url(../img/logo.svg) center / contain no-repeat;
+}
+.home .doc .lead p { font-size: 1.25rem; line-height: 1.5; max-width: 38rem; color: #3a3836; }
+.home .doc .sidebarblock.start { background: #fff3e3; border: 1px solid #f6cf98; margin-top: 1.5rem; }
+.home .doc .sidebarblock.start > .content > .paragraph:first-child p { font-size: 1.1rem; }
+/* Two columns: each a little under half, as the space between two inline blocks takes room too. */
+.home .doc .openblock.topic-group { display: inline-block; vertical-align: top; width: calc(50% - 1rem); }
+.home .doc .openblock.topic-group + .openblock.topic-group { margin-left: 1.5rem; }
+.home .doc .openblock.topic-group h2 { font-size: 1.15rem; margin-top: 1.5rem; }
+
+@media (max-width: 768px) {
+  .home .doc .openblock.topic-group { display: block; width: auto; }
+  .home .doc .openblock.topic-group + .openblock.topic-group { margin-left: 0; }
+}
+
+@media (max-width: 600px) {
+  .home .doc h1.page { font-size: 2rem; }
+  .home .doc h1.page::before { width: 4.5rem; height: 4.5rem; }
+}
