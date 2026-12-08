@@ -32,11 +32,12 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 * xref:extensions.adoc[] sets and gets extensions, and uses them with JSON.
 * xref:options.adoc[] reads the standard and custom options of the declarations.
 * xref:cycles.adoc[] finds the messages that lead back to themselves.
+* xref:streaming.adoc[] walks a message one field at a time, without allocating.
 
 == Other topics
 
 These topics are not in this site yet. Their code samples are not checked against the code:
 
 * https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/doc/legacy.md[Other documentation]:
-  the update from version 5 and streaming decode.
+  the update from version 5.
 * https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/docs/services.md[Service code generation].

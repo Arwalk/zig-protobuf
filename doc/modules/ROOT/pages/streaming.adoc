@@ -1,0 +1,76 @@
+= Streaming decode
+
+Besides `decode`, which builds a whole message (and allocates the storage of every dynamic field),
+every generated message has a `StreamDecoder`: a pull parser that walks a `std.Io.Reader` one field
+at a time, and does not allocate. It is useful for decoding with little memory: large or deeply
+nested messages, embedded systems, or multiplexed IO, where you do not want a whole message in
+memory.
+
+The samples of this page are tests of `samples/stream.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the messages of `samples/protos/stream.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/stream.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/stream.zig[tag=imports,indent=0]
+----
+
+They decode these bytes:
+
+[source,zig]
+----
+include::example$example/samples/stream.zig[tag=bytes,indent=0]
+----
+
+== Walk a message
+
+`next()` returns the next field as an event, and `null` at the end of the input:
+
+* A scalar comes back by value. The cases of a `oneof` are events of their own.
+* A length-delimited field (a submessage, a `string` or `bytes`) comes back as a `*std.Io.Reader` of
+its bytes. You can decode a submessage from it with another `StreamDecoder`, or copy the bytes.
+* A repeated field, packed or not, gives one event per element.
+
+[source,zig]
+----
+include::example$example/samples/stream.zig[tag=stream,indent=0]
+----
+
+You do not need to read a length-delimited field: the decoder drains its bytes on the next call to
+`next()`.
+
+[source,zig]
+----
+include::example$example/samples/stream.zig[tag=skip,indent=0]
+----
+
+== Limits
+
+* Do not copy the decoder after `init`: the `*std.Io.Reader` that it returns for a length-delimited
+field points into the decoder itself.
+* Use the content of that reader before the next call to `next()`: the decoder then moves on in its
+own input, and drops what is left of the field.
+* The decoder reads its input lazily: it cannot know whether the whole message is well encoded. If
+the input has an encoding error, you get the events before the error, then the error, and your code
+must undo what it did with these events. Thus, use it only for messages from trusted sources:
++
+[source,zig]
+----
+include::example$example/samples/stream.zig[tag=lazy,indent=0]
+----
+* A message with delimited (group-encoded) fields cannot have a `StreamDecoder`: it is a compile
+error (refer to xref:editions.adoc[]).
+* It skips extensions, unknown fields, and the values of closed enums that the enum does not declare:
++
+[source,zig]
+----
+include::example$example/samples/stream.zig[tag=unknown,indent=0]
+----
+
+https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/src/stream.zig[`src/stream.zig`], in the
+sources of the library, describes the decoder in detail.

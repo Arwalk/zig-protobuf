@@ -6,3 +6,4 @@
 * xref:extensions.adoc[]
 * xref:options.adoc[]
 * xref:cycles.adoc[]
+* xref:streaming.adoc[]

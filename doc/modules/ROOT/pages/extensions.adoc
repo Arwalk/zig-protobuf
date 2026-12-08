@@ -93,8 +93,13 @@ include::example$example/samples/extensions.zig[tag=registry-decode,indent=0]
 == Other formats
 
 Messages with `option message_set_wire_format = true` encode their extensions in the MessageSet
-format. The `StreamDecoder` skips extensions, as it skips unknown
-fields.
+format. The `StreamDecoder` (refer to xref:streaming.adoc[]) skips extensions, as it skips unknown
+fields:
+
+[source,zig]
+----
+include::example$example/samples/extensions.zig[tag=stream,indent=0]
+----
 
 The `extensions` declaration shares the top-level scope of the file. Thus, a file must not have a
 message, enum, extension or service with the name `extensions`.
