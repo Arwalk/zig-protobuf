@@ -5,3 +5,4 @@
 * xref:editions.adoc[]
 * xref:extensions.adoc[]
 * xref:options.adoc[]
+* xref:cycles.adoc[]
