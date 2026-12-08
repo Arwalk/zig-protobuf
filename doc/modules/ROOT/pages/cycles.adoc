@@ -1,0 +1,68 @@
+= Cycles
+
+The samples of this page are tests of `samples/cycles.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the messages of `samples/protos/cycles.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/cycles.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=imports,indent=0]
+----
+
+A message field with the type of a message that contains it is a pointer (`?*T`):
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=type,indent=0]
+----
+
+Thus, you can build a message that leads back to itself. `encode`, `jsonEncode`, `dupe` and
+`deinit` do not look for such a cycle: they follow it until the program crashes. If your code can
+build a cycle, call `protobuf.hasCycle` first:
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=guard,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=guard-use,indent=0]
+----
+
+* It takes any message, or a pointer to one.
+* The allocator is for temporary memory, which is free again when `hasCycle` returns.
+* `hasCycle` does not use more stack for a deep message. `encode` does: it can overflow the stack
+for a very deep message without a cycle.
+* `hasCycle` finds the cycles of message types that lead back to themselves through a pointer
+field. If a message type does this only through repeated fields and fields held by value (for
+example, `google.protobuf.Struct`), its result is always `false`.
+
+If a message has a cycle, break it before you call `deinit`: set one of its pointers to `null`.
+`deinit` frees the messages that the pointer fields point to, so create them with the allocator that
+you give to `deinit`:
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=has-cycle,indent=0]
+----
+
+A decoded message has no cycle. You do not need to call `hasCycle` for it:
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=decoded,indent=0]
+----
+
+If a message type cannot hold a cycle, the result is `false` at compile time. The call has no cost
+at run time:
+
+[source,zig]
+----
+include::example$example/samples/cycles.zig[tag=compile-time,indent=0]
+----

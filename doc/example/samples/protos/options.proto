@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package options;
+
+import "google/protobuf/descriptor.proto";
+
+// A custom option, for the values of enums.
+extend google.protobuf.EnumValueOptions {
+  string display_name = 50000;
+}
+
+enum Data {
+  DATA_UNSPECIFIED = 0;
+  DATA_SEARCH = 1 [deprecated = true];
+  DATA_DISPLAY = 2 [(display_name) = "Display"];
+}
+
+message Item {
+  int32 id = 1;
+  int32 old = 2 [deprecated = true];
+}

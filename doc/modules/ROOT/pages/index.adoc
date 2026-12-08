@@ -28,11 +28,15 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 == Topics
 
 * xref:default-values.adoc[] explains the presence of a field, and how to read and write its value.
+* xref:editions.adoc[] maps the features of editions, proto2 and proto3 to Zig.
+* xref:extensions.adoc[] sets and gets extensions, and uses them with JSON.
+* xref:options.adoc[] reads the standard and custom options of the declarations.
+* xref:cycles.adoc[] finds the messages that lead back to themselves.
+* xref:streaming.adoc[] walks a message one field at a time, without allocating.
+* xref:generated-names.adoc[] lists the names that the generator reserves, and quotes.
 
 == Other topics
 
-These topics are not in this site yet. Their code samples are not checked against the code:
+This topic is not in this site yet. Its code samples are not checked against the code:
 
-* https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/doc/legacy.md[Other documentation]:
-  editions, the update from version 5, extensions, options, cycles and streaming decode.
 * https://github.com/Arwalk/zig-protobuf/blob/{git-ref}/docs/services.md[Service code generation].
