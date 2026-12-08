@@ -2,6 +2,7 @@
 * xref:getting-started.adoc[]
 * xref:generating-code.adoc[]
 * xref:default-values.adoc[]
+* xref:json.adoc[]
 * xref:editions.adoc[]
 * xref:extensions.adoc[]
 * xref:options.adoc[]

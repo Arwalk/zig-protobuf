@@ -28,6 +28,7 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 == Topics
 
 * xref:default-values.adoc[] explains the presence of a field, and how to read and write its value.
+* xref:json.adoc[] encodes and decodes messages in JSON, with the well-known types and `Any`.
 * xref:editions.adoc[] maps the features of editions, proto2 and proto3 to Zig.
 * xref:extensions.adoc[] sets and gets extensions, and uses them with JSON.
 * xref:options.adoc[] reads the standard and custom options of the declarations.
