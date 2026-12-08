@@ -36,11 +36,19 @@ test('the languages of the documentation', () => {
 test('a Zig block is highlighted at build time', () => {
   const code = 'pub fn main() !void {\n    const x: u32 = 1; // one\n    _ = x;\n}'
   const html = highlight.highlightHtml(block('zig', code), highlighter)
-  assert.match(html, /<span style="color:#[0-9A-Fa-f]{6}">/)
+  // Each token has its colour in the light theme, and in the dark theme.
+  assert.match(html, /<span style="color:#[0-9A-Fa-f]{6};--shiki-dark:#[0-9A-Fa-f]{6}">/)
   // The class that the theme highlights in the browser is gone.
   assert.doesNotMatch(html, /\bhljs\b/)
   assert.match(html, /data-lang="zig"/)
   assert.equal(text(html.match(/<code[^>]*>([\s\S]*)<\/code>/)[1]), code)
+})
+
+test('the comments have a readable grey in the dark theme', () => {
+  const html = highlight.highlightHtml(block('zig', '// a comment\nconst x = 1;'), highlighter)
+  // github-dark has #6A737D, 3.3:1 on the dark code background: GitHub's own dark mode has #8B949E.
+  assert.match(html, /--shiki-dark:#8B949E">\/\/ a comment/i)
+  assert.doesNotMatch(html, /--shiki-dark:#6A737D/i)
 })
 
 test('the escaped text of a block keeps its characters', () => {

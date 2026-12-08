@@ -1,14 +1,190 @@
 /*
 VOICE   plain technical reference for Zig programmers
-IDEA    the logo: ember and amber on light paper
+IDEA    the logo: ember and amber on light paper; at night, ember on warm dark
 PICTURE the logo, in the header and large beside the title of the landing page
-COLOUR  ember #c24100 header, ember #a83a00 links, amber #faa430 marks, paper #f7f6f5 panels
+COLOUR  ember #c24100 header, ember #a83a00 links, paper #f7f6f5 panels; dark: #1a1817 page, #f29a62 links
 TYPE    the UI's Roboto, headings at 600
 LAYOUT  Antora's nav and article; landing page: logo and title, the start box, two topic groups
 */
 
+/* Colours. The light values are those of the site, from the default UI or from this file; the dark
+   values apply when the system is dark and the reader did not choose light, or when the reader
+   chose dark (see js/theme.js). */
+:root {
+  --zp-header: #c24100;
+  --zp-header-hover: #a33700;
+  --zp-page: #fff;
+  --zp-text: #222;
+  --zp-doc-text: #333;
+  --zp-heading: #191919;
+  --zp-muted: #5d5d5d;
+  --zp-faint: #8e8e8e;
+  --zp-link: #a83a00;
+  --zp-link-hover: #7a2a00;
+  --zp-panel: #f7f6f5;
+  --zp-panel-2: #f0f0f0;
+  --zp-rule: #e1e1e1;
+  --zp-code-bg: #fafafa;
+  --zp-code-rule: #ecebeb;
+  --zp-code-text: #333;
+  --zp-inline-code: #222;
+  --zp-caption: #4a4848;
+  --zp-lead: #3a3836;
+  --zp-start-bg: #fff3e3;
+  --zp-start-rule: #f6cf98;
+  --zp-sidebar: #e1e1e1;
+  --zp-footer-bg: #ecebeb;
+  --zp-footer-text: #4a4848;
+  --zp-menu-bg: #fff;
+  --zp-menu-hover: #f5f5f5;
+  --zp-input-bg: #fff;
+  --zp-input-text: #333;
+  --zp-result-title: #02060c;
+  --zp-result-text: #63676d;
+  --zp-nav-shadow: #c1c1c1;
+  --zp-component-title: #424242;
+  --zp-toolbox: #808080;
+  --zp-input-disabled: #dbdbdb;
+  --zp-input-disabled-text: #4c4c4c;
+  --zp-toc-accent: #1565c0;
+  --zp-toc-active: #333;
+  --zp-scroll-thumb: #c1c1c1;
+  --zp-scroll-thumb-hover: #9c9c9c;
+  --zp-scroll-track: #fafafa;
+  --zp-chip: #c1c1c1;
+  --zp-chip-text: #222;
+  --zp-result-rule: #d9d9d9;
+  --zp-result-divider: #ddd;
+  --zp-result-component: #1e1e1e;
+  --zp-result-section: #303030;
+  --zp-result-highlight: #174d8c;
+  --zp-icon-filter: none;
+  --zp-chevron: url(../img/chevron.svg);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --zp-header: #a33700;
+    --zp-header-hover: #7a2a00;
+    --zp-page: #1a1817;
+    --zp-text: #e7e3df;
+    --zp-doc-text: #dcd7d2;
+    --zp-heading: #f4f1ee;
+    --zp-muted: #b6afa8;
+    --zp-faint: #a39b94;
+    --zp-link: #f29a62;
+    --zp-link-hover: #f7bb94;
+    --zp-panel: #211f1d;
+    --zp-panel-2: #2a2724;
+    --zp-rule: #3b3734;
+    --zp-code-bg: #23211f;
+    --zp-code-rule: #3b3734;
+    --zp-code-text: #e1e4e8;
+    --zp-inline-code: #ece8e4;
+    --zp-caption: #cfc9c3;
+    --zp-lead: #d6d1cc;
+    --zp-start-bg: #2e2417;
+    --zp-start-rule: #6b4a1f;
+    --zp-sidebar: #2a2724;
+    --zp-footer-bg: #211f1d;
+    --zp-footer-text: #c9c3bd;
+    --zp-menu-bg: #211f1d;
+    --zp-menu-hover: #2e2b28;
+    --zp-input-bg: #2a2724;
+    --zp-input-text: #ece8e4;
+    --zp-result-title: #ece8e4;
+    --zp-result-text: #c9c3bd;
+    --zp-nav-shadow: #0b0a0a;
+    --zp-component-title: #cfc9c3;
+    --zp-toolbox: #a39b94;
+    --zp-input-disabled: #3a3634;
+    --zp-input-disabled-text: #c9c3bd;
+    --zp-toc-accent: #f29a62;
+    --zp-toc-active: #f4f1ee;
+    --zp-scroll-thumb: #5a5450;
+    --zp-scroll-thumb-hover: #7a736e;
+    --zp-scroll-track: #1a1817;
+    --zp-chip: #3b3734;
+    --zp-chip-text: #e7e3df;
+    --zp-result-rule: #3b3734;
+    --zp-result-divider: #3b3734;
+    --zp-result-component: #ece8e4;
+    --zp-result-section: #ece8e4;
+    --zp-result-highlight: #f29a62;
+    --zp-icon-filter: invert(0.87);
+    --zp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M3.67 6.59L1.455 8.615 15 23.375l13.545-14.76L26.33 6.59 15 18.76z' fill='%23b6afa8'/%3E%3C/svg%3E");
+  }
+}
+
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --zp-header: #a33700;
+    --zp-header-hover: #7a2a00;
+    --zp-page: #1a1817;
+    --zp-text: #e7e3df;
+    --zp-doc-text: #dcd7d2;
+    --zp-heading: #f4f1ee;
+    --zp-muted: #b6afa8;
+    --zp-faint: #a39b94;
+    --zp-link: #f29a62;
+    --zp-link-hover: #f7bb94;
+    --zp-panel: #211f1d;
+    --zp-panel-2: #2a2724;
+    --zp-rule: #3b3734;
+    --zp-code-bg: #23211f;
+    --zp-code-rule: #3b3734;
+    --zp-code-text: #e1e4e8;
+    --zp-inline-code: #ece8e4;
+    --zp-caption: #cfc9c3;
+    --zp-lead: #d6d1cc;
+    --zp-start-bg: #2e2417;
+    --zp-start-rule: #6b4a1f;
+    --zp-sidebar: #2a2724;
+    --zp-footer-bg: #211f1d;
+    --zp-footer-text: #c9c3bd;
+    --zp-menu-bg: #211f1d;
+    --zp-menu-hover: #2e2b28;
+    --zp-input-bg: #2a2724;
+    --zp-input-text: #ece8e4;
+    --zp-result-title: #ece8e4;
+    --zp-result-text: #c9c3bd;
+    --zp-nav-shadow: #0b0a0a;
+    --zp-component-title: #cfc9c3;
+    --zp-toolbox: #a39b94;
+    --zp-input-disabled: #3a3634;
+    --zp-input-disabled-text: #c9c3bd;
+    --zp-toc-accent: #f29a62;
+    --zp-toc-active: #f4f1ee;
+    --zp-scroll-thumb: #5a5450;
+    --zp-scroll-thumb-hover: #7a736e;
+    --zp-scroll-track: #1a1817;
+    --zp-chip: #3b3734;
+    --zp-chip-text: #e7e3df;
+    --zp-result-rule: #3b3734;
+    --zp-result-divider: #3b3734;
+    --zp-result-component: #ece8e4;
+    --zp-result-section: #ece8e4;
+    --zp-result-highlight: #f29a62;
+    --zp-icon-filter: invert(0.87);
+    --zp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M3.67 6.59L1.455 8.615 15 23.375l13.545-14.76L26.33 6.59 15 18.76z' fill='%23b6afa8'/%3E%3C/svg%3E");
+  }
+}
+
+/* The code takes the colours of github-dark in the dark theme: see extensions/highlight.js. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .doc pre.highlight code span[style*="--shiki-dark"] { color: var(--shiki-dark) !important; }
+}
+@media screen {
+  :root[data-theme="dark"] .doc pre.highlight code span[style*="--shiki-dark"] { color: var(--shiki-dark) !important; }
+}
+
+/* Page */
+body { background: var(--zp-page); color: var(--zp-text); }
+
 /* Header. Each override beats the rule of site.css that it replaces: check the specificity. */
-.navbar { background: #c24100; }
+.navbar { background: var(--zp-header); }
 .navbar-brand .navbar-item.navbar-title:first-child {
   flex: none;
   flex-wrap: nowrap;
@@ -21,17 +197,42 @@ LAYOUT  Antora's nav and article; landing page: logo and title, the start box, t
 }
 .navbar-logo { width: 2.1rem; height: 2.1rem; }
 .navbar-brand .navbar-item.search { min-width: 0; }
-.navbar #search-input { border: 0; border-radius: 0.4rem; }
+.navbar #search-input { border: 0; border-radius: 0.4rem; background: var(--zp-input-bg); color: var(--zp-input-text); }
+.navbar #search-input:disabled { background: var(--zp-input-disabled); }
+.navbar #search-input:disabled::placeholder { color: var(--zp-input-disabled-text); }
 @media screen and (min-width: 1024px) {
-  .navbar-end > a.navbar-item:hover { background: #a33700; color: #fff; }
+  .navbar-end > a.navbar-item:hover { background: var(--zp-header-hover); color: #fff; }
 }
 
-/* Keyboard focus: white on the ember bar, ember in the white menu of small screens. */
+/* The button of the themes: a moon to switch to dark, a sun to switch to light. */
+.navbar-brand .theme-toggle {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+}
+.navbar-brand .theme-toggle[hidden] { display: none; }
+.navbar-brand .theme-toggle:hover { background: var(--zp-header-hover); }
+.theme-icon { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.theme-toggle[data-next="dark"] .theme-icon-sun,
+.theme-toggle[data-next="light"] .theme-icon-moon { display: none; }
+
+/* Keyboard focus: white on the ember bar, ember in the menu of small screens. */
 .navbar a.navbar-item:focus-visible,
 .navbar .navbar-burger:focus-visible,
 .navbar #search-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* The button is as high as the bar: its ring is inside. */
+.navbar .theme-toggle:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 @media screen and (max-width: 1023.5px) {
-  .navbar .navbar-menu a.navbar-item:focus-visible { outline-color: #a83a00; outline-offset: -2px; }
+  .navbar .navbar-menu a.navbar-item:focus-visible { outline-color: var(--zp-link); outline-offset: -2px; }
+  .navbar-menu { background: var(--zp-menu-bg); }
+  .navbar-end .navbar-link, .navbar-end > .navbar-item { color: var(--zp-text); }
+  .navbar-menu .navbar-link:hover, .navbar-menu a.navbar-item:hover { background: var(--zp-menu-hover); }
 }
 
 /* Small screens: the title stays on one line, the search field shrinks. */
@@ -39,7 +240,16 @@ LAYOUT  Antora's nav and article; landing page: logo and title, the start box, t
   .navbar-brand .navbar-item.navbar-title:first-child { font-size: 0.95rem; gap: 0.4rem; }
   .navbar-logo { width: 1.8rem; height: 1.8rem; }
   .navbar #search-input { width: 100%; min-width: 4.5rem; }
+  .navbar-brand .theme-toggle { width: 2.25rem; }
 }
+
+/* Search results. Lunr appends its stylesheet after this one: each rule has .navbar more, to win. */
+.navbar .search-result-dataset { background: var(--zp-menu-bg); border-color: var(--zp-result-rule); }
+.navbar .search-result-component-header { color: var(--zp-result-component); border-bottom-color: var(--zp-result-divider); }
+.navbar .search-result-document-title { color: var(--zp-result-title); border-right-color: var(--zp-result-divider); }
+.navbar .search-result-document-hit { color: var(--zp-result-text); }
+.navbar .search-result-document-hit .search-result-highlight { color: var(--zp-result-highlight); }
+.navbar .search-result-document-hit .search-result-section-title { color: var(--zp-result-section); }
 
 /* The article fills the space between the navigation and the table of contents: the theme stops it
    at 46rem, which leaves a wide empty band on the right and makes the code scroll. */
@@ -47,23 +257,76 @@ LAYOUT  Antora's nav and article; landing page: logo and title, the start box, t
   .doc { max-width: 72rem; }
 }
 
-/* Links and headings */
-.doc a, .footer a { color: #a83a00; }
-.doc a:hover, .footer a:hover { color: #7a2a00; }
+/* Article */
+.doc { color: var(--zp-doc-text); }
+.doc h1, .doc h2, .doc h3, .doc h4, .doc h5, .doc h6 { color: var(--zp-heading); }
 .doc h1, .doc h2, .doc h3 { font-weight: 600; }
+.doc h2:not(.discrete) { border-bottom-color: var(--zp-rule); }
+.doc a, .footer a { color: var(--zp-link); }
+.doc a:hover, .footer a:hover { color: var(--zp-link-hover); }
+.doc .colist > table code, .doc p code, .doc thead code { color: var(--zp-inline-code); background: var(--zp-code-bg); }
+.doc table.tableblock, .doc table.tableblock > * > tr > * { border-color: var(--zp-rule); }
+.doc table.stripes-all > tbody > tr, .doc table.stripes-even > tbody > tr:nth-of-type(2n),
+.doc table.stripes-hover > tbody > tr:hover, .doc table.stripes-odd > tbody > tr:nth-of-type(odd) { background: var(--zp-code-bg); }
+.doc .admonitionblock td.content { background: var(--zp-code-bg); }
+.doc .quoteblock, .doc .verseblock { background: var(--zp-code-bg); color: var(--zp-muted); }
+.doc .admonitionblock .title, .doc .exampleblock .title, .doc .imageblock .title, .doc .listingblock .title,
+.doc .literalblock .title, .doc .openblock .title, .doc .videoblock .title, .doc table.tableblock caption { color: var(--zp-muted); }
+.doc .exampleblock > .content { background: var(--zp-page); }
+.doc .sidebarblock { background: var(--zp-sidebar); }
+.doc hr { border-color: var(--zp-rule); }
+.doc .source-toolbox { color: var(--zp-toolbox); }
+nav.pagination { border-top-color: var(--zp-rule); }
+nav.pagination span::before, nav.pagination a::after, nav.pagination a::before { color: var(--zp-faint); }
+
+/* Code blocks keep a light background in the light theme, for the contrast of the highlighting. */
+.doc .listingblock pre:not(.highlight), .doc .literalblock pre, .doc pre.highlight > code {
+  background: var(--zp-code-bg);
+  color: var(--zp-code-text);
+  box-shadow: inset 0 0 0 1px var(--zp-code-rule);
+}
 
 /* Navigation: the groups are captions, always open. */
-.nav, .nav-panel-explore, .toolbar { background: #f7f6f5; }
+.nav, .nav-panel-explore, .toolbar { background: var(--zp-panel); }
+@media screen and (min-width: 769px) and (max-width: 1023.5px) {
+  .nav { box-shadow: 0.5px 0 3px var(--zp-nav-shadow); }
+}
+.toolbar { color: var(--zp-muted); box-shadow: 0 1px 0 var(--zp-rule); }
+.toolbar .edit-this-page a { color: var(--zp-faint); }
+.nav-menu { color: var(--zp-text); }
+.nav-menu h3.title { color: var(--zp-component-title); }
+.nav-panel-explore .context { color: var(--zp-muted); box-shadow: 0 -1px 0 var(--zp-rule); }
+.nav-panel-explore .components { background: var(--zp-panel-2); box-shadow: inset 0 1px 5px var(--zp-rule); }
+.page-versions .version-menu { background: var(--zp-panel-2); }
+.toc-menu { color: var(--zp-muted); }
+.toc .toc-menu h3 { color: var(--zp-doc-text); }
+.toc .toc-menu a { border-left-color: var(--zp-rule); }
+.toc .toc-menu a:hover { color: var(--zp-toc-accent); }
+.toc .toc-menu a.is-active { border-left-color: var(--zp-toc-accent); color: var(--zp-toc-active); }
+.sidebar.toc .toc-menu a:focus { background: var(--zp-code-bg); }
 .nav-menu .nav-item[data-depth="0"] > .nav-list { display: block; }
 .nav-menu .nav-item[data-depth="0"] > .nav-item-toggle { display: none; }
-.nav-menu .nav-item[data-depth="0"] > .nav-text { font-weight: 600; color: #4a4848; }
-.nav-item.is-current-page > .nav-link { color: #a83a00; }
+.nav-menu .nav-item[data-depth="0"] > .nav-text { font-weight: 600; color: var(--zp-caption); }
+.nav-item.is-current-page > .nav-link { color: var(--zp-link); }
 
-/* Code blocks keep the light background of the theme, for the contrast of the highlighting. */
-.doc .listingblock pre:not(.highlight), .doc .literalblock pre, .doc pre.highlight > code {
-  box-shadow: inset 0 0 0 1px #ecebeb;
+body footer.footer { background: var(--zp-footer-bg); color: var(--zp-footer-text); }
+
+/* The icons of the UI are images with fixed colours: inverted in the dark theme. The chevron of the
+   version menu is beside text, which a filter would invert too: it has an image of its own. */
+.home-link, .nav-toggle, .nav-menu-toggle, .nav-panel-explore .context .version::after { filter: var(--zp-icon-filter); }
+.page-versions .version-menu-toggle { background-image: var(--zp-chevron); }
+.nav-panel-explore .component .version a { background: var(--zp-chip); color: var(--zp-chip-text); }
+
+/* Scrollbars, as the UI sets them for fine pointers. */
+@media (pointer: fine) {
+  @supports (scrollbar-width: thin) {
+    html { scrollbar-color: var(--zp-scroll-thumb) var(--zp-scroll-track); }
+    body * { scrollbar-color: var(--zp-scroll-thumb) transparent; }
+  }
+  html::-webkit-scrollbar { background-color: var(--zp-scroll-track); }
+  ::-webkit-scrollbar-thumb { background-color: var(--zp-scroll-thumb); }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--zp-scroll-thumb-hover); }
 }
-body footer.footer { background: #ecebeb; color: #4a4848; }
 
 /* Landing page */
 .home .doc h1.page { display: flex; align-items: center; gap: 1.25rem; font-size: 2.6rem; line-height: 1.05; }
@@ -74,8 +337,8 @@ body footer.footer { background: #ecebeb; color: #4a4848; }
   height: 7rem;
   background: url(../img/logo.svg) center / contain no-repeat;
 }
-.home .doc .lead p { font-size: 1.25rem; line-height: 1.5; max-width: 38rem; color: #3a3836; }
-.home .doc .sidebarblock.start { background: #fff3e3; border: 1px solid #f6cf98; margin-top: 1.5rem; }
+.home .doc .lead p { font-size: 1.25rem; line-height: 1.5; max-width: 38rem; color: var(--zp-lead); }
+.home .doc .sidebarblock.start { background: var(--zp-start-bg); border: 1px solid var(--zp-start-rule); margin-top: 1.5rem; }
 .home .doc .sidebarblock.start > .content > .paragraph:first-child p { font-size: 1.1rem; }
 /* Two columns: each a little under half, as the space between two inline blocks takes room too. */
 .home .doc .openblock.topic-group { display: inline-block; vertical-align: top; width: calc(50% - 1rem); }

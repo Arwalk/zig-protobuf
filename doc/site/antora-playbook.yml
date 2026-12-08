@@ -33,8 +33,9 @@ asciidoc:
     git-ref: master@
 ui:
   bundle:
-    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
-    snapshot: true
+    # The default UI of Antora, its stable build of 2026-12-03, so that supplemental-ui, which
+    # overrides its partials and its styles, always applies to the same UI.
+    url: ./ui-bundle.zip
   supplemental_files: ./supplemental-ui
 runtime:
   log:
