@@ -101,5 +101,6 @@ fields:
 include::example$example/samples/extensions.zig[tag=stream,indent=0]
 ----
 
-The `extensions` declaration shares the top-level scope of the file. Thus, a file must not have a
-message, enum, extension or service with the name `extensions`.
+The `extensions` declaration shares the top-level scope of the package. Thus, a package that
+declares extensions must not have a message, enum, extension or service with the name `extensions`
+(refer to xref:generated-names.adoc[]).

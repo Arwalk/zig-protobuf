@@ -33,6 +33,7 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 * xref:options.adoc[] reads the standard and custom options of the declarations.
 * xref:cycles.adoc[] finds the messages that lead back to themselves.
 * xref:streaming.adoc[] walks a message one field at a time, without allocating.
+* xref:generated-names.adoc[] lists the names that the generator reserves, and quotes.
 
 == Other topics
 
