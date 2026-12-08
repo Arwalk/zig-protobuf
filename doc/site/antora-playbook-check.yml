@@ -9,6 +9,7 @@ antora:
   - ./extensions/listings.js
   - ./extensions/highlight.js
   - '@antora/collector-extension'
+  - '@antora/lunr-extension'
 content:
   sources:
   - url: ../..
