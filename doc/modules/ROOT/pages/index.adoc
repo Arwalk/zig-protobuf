@@ -34,6 +34,7 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 * xref:cycles.adoc[] finds the messages that lead back to themselves.
 * xref:streaming.adoc[] walks a message one field at a time, without allocating.
 * xref:generated-names.adoc[] lists the names that the generator reserves, and quotes.
+* xref:services.adoc[] implements and calls the generated service interfaces.
 
 == Other topics
 
