@@ -209,7 +209,7 @@ type-safe interface for implementing gRPC-compatible services with custom server
 
 **Note**: This generates service interfaces only. It does not include a gRPC transport layer - users must implement their own server logic and transport.
 
-For detailed documentation on service code generation, including examples and usage patterns, see [docs/services.md](docs/services.md).
+For detailed documentation on service code generation, including examples and usage patterns, see the Services page of the [documentation site](https://arwalk.github.io/zig-protobuf/).
 
 -------
 
