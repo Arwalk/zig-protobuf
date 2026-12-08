@@ -4,3 +4,4 @@
 * xref:default-values.adoc[]
 * xref:editions.adoc[]
 * xref:extensions.adoc[]
+* xref:options.adoc[]

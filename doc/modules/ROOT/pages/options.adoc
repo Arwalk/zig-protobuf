@@ -1,0 +1,98 @@
+= Options
+
+The generator decodes the https://protobuf.dev/programming-guides/proto3/#options[options] of each
+declaration, standard and custom, into comptime constants. Each constant is an anonymous struct of
+the options that are set. Custom options are keyed by the full name of their extension.
+
+The samples of this page are tests of `samples/options.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the declarations of `samples/protos/options.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/options.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/options.zig[tag=imports,indent=0]
+----
+
+== The generated declarations
+
+[cols="1,2"]
+|===
+|Declaration |Generated declaration
+
+|file
+|`_file_options.@"file.proto"` (the files of a package share its output)
+
+|message, enum, service
+|`_options`
+
+|field, oneof
+|`_field_options.<field>`, `_oneof_options.<oneof>` of the message
+
+|enum value
+|`_value_options.<VALUE>` of the enum
+
+|method
+|`_method_options.<Method>` of the service
+
+|extension
+|`options` of the extension
+
+|extension range
+|`_extensions_info.range_options[i]` of the message
+|===
+
+Standard options have their name:
+
+[source,zig]
+----
+include::example$example/samples/options.zig[tag=standard,indent=0]
+----
+
+Custom options have the full name of their extension:
+
+[source,zig]
+----
+include::example$example/samples/options.zig[tag=custom,indent=0]
+----
+
+Only the declarations that have options are listed:
+
+[source,zig]
+----
+include::example$example/samples/options.zig[tag=without,indent=0]
+----
+
+The values are Zig literals: strings for `string` and `bytes`, enum literals for enums, tuples for
+repeated values, and anonymous structs for messages (MessageSet items become extensions). An option
+whose extension is not part of the protoc request cannot be decoded; its value is kept as raw
+bytes, keyed by its field number.
+
+== The encoded options
+
+Each set of options also has `@"#raw"`: the encoded `google.protobuf.*Options` message, for the
+usual decoding APIs. Custom options decode with the `getFromBytes` function of their extension:
+
+[source,zig]
+----
+include::example$example/samples/options.zig[tag=raw,indent=0]
+----
+
+Standard options decode with the options message, for example `FieldOptions`:
+
+[source,zig]
+----
+include::example$example/samples/options.zig[tag=raw-standard,indent=0]
+----
+
+== Targets and retention
+
+protoc checks the
+https://protobuf.dev/programming-guides/proto3/#option-targets[option targets], and removes the
+https://protobuf.dev/programming-guides/proto3/#option-retention[source-retention] options. It
+removes them only in the files to generate, so the generator does not keep the options of the files
+that are only imported.
