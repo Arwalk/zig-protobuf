@@ -1,0 +1,33 @@
+edition = "2023";
+
+package editions;
+
+enum Closed {
+  option features.enum_type = CLOSED;
+  CLOSED_ONE = 1;
+  CLOSED_TWO = 2;
+}
+
+// Enums are open by default in edition 2023.
+enum Open {
+  OPEN_ZERO = 0;
+  OPEN_ONE = 1;
+}
+
+message Child {
+  int32 a = 1;
+}
+
+message Features {
+  // Fields have explicit presence by default in edition 2023.
+  int32 explicit_int = 1;
+  int32 implicit_int = 2 [features.field_presence = IMPLICIT];
+  Closed closed_enum = 3;
+  Open open_enum = 4;
+  // Repeated scalars are packed by default in edition 2023.
+  repeated int32 packed_ints = 5;
+  repeated int32 expanded_ints = 6 [features.repeated_field_encoding = EXPANDED];
+  Child delimited = 7 [features.message_encoding = DELIMITED];
+  // Strings are checked by default in edition 2023.
+  string verified = 8;
+}
