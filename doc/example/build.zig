@@ -61,6 +61,17 @@ pub fn build(b: *std.Build) void {
     });
     gen_proto.dependOn(samples_protoc_step.step);
 
+    // The samples of the unknown fields: samples/protos_unknown/*.proto, generated with the option
+    // into a directory of their own.
+    // tag::unknown-step[]
+    const unknown_protoc_step = protobuf.RunProtocStep.create(protobuf_dep.builder, b.graph.host, .{
+        .destination_directory = b.path("samples/generated_unknown"),
+        .source_files = samplePaths(b, "samples/protos_unknown", ".proto"),
+        .preserve_unknown_fields = true,
+    });
+    // end::unknown-step[]
+    gen_proto.dependOn(unknown_protoc_step.step);
+
     const run = b.addRunArtifact(exe);
     b.step("run", "Run the example").dependOn(&run.step);
 

@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+package unknown;
+
+// Generated with preserve_unknown_fields = true.
+message Small {
+  int32 a = 1;
+}

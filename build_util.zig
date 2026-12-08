@@ -78,6 +78,7 @@ pub const RunProtocStep = struct {
 
     pub const base_id = .protoc;
 
+    // tag::options[]
     pub const Options = struct {
         source_files: []const std.Build.LazyPath,
         include_directories: []const std.Build.LazyPath = &.{},
@@ -96,6 +97,7 @@ pub const RunProtocStep = struct {
         /// features may change in any protobuf release. Defaults to false.
         experimental_editions: bool = false,
     };
+    // end::options[]
 
     pub const StepErr = error{
         FailedToConvertProtobuf,

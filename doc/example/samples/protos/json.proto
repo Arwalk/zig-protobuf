@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package json;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+enum Color {
+  COLOR_UNSPECIFIED = 0;
+  RED = 1;
+}
+
+message Event {
+  string event_name = 1;
+  int64 big = 2;
+  Color color = 3;
+  map<string, int32> counts = 4;
+  google.protobuf.Timestamp at = 5;
+  google.protobuf.Duration took = 6;
+  google.protobuf.Int32Value maybe = 7;
+  google.protobuf.Struct extra = 8;
+  google.protobuf.Any payload = 9;
+  oneof target {
+    string url = 10;
+    int32 code = 11;
+  }
+}

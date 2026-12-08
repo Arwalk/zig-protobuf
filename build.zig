@@ -331,6 +331,17 @@ pub fn build(b: *std.Build) !void {
 
     bootstrap.dependOn(bootstrapConversion.step);
 
+    // The API reference, that the documentation site publishes with each version. Its artifact has
+    // the name that users import: the viewer of the reference takes `<name>.zig` as the root of the
+    // module, and otherwise the first file it finds.
+    const docs_object = b.addObject(.{ .name = "protobuf", .root_module = module });
+    const docs = b.addInstallDirectory(.{
+        .source_dir = docs_object.getEmittedDocs(),
+        .install_dir = .prefix,
+        .install_subdir = "docs",
+    });
+    b.step("docs", "Build the API reference into zig-out/docs").dependOn(&docs.step);
+
     const readme_snippets = b.addExecutable(.{
         .name = "readme_snippets",
         .root_module = b.createModule(.{
