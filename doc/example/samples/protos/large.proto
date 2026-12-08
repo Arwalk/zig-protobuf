@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package large;
+
+// A newer version of Small, with a field more.
+message Large {
+  int32 a = 1;
+  string b = 2;
+}
+
+// Small, generated without preserve_unknown_fields.
+message SmallDropped {
+  int32 a = 1;
+}

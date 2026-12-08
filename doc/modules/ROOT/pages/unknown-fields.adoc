@@ -1,0 +1,64 @@
+= Unknown fields
+
+A message can hold fields that its definition does not declare, for example when it comes from a
+newer version of the program that has more fields. By default, the decoder drops them. With the
+generator option `preserve_unknown_fields`, the generated messages keep them, and the encoder
+writes them again: a program can pass on a message from a newer version without losing its fields.
+
+The option is set in the options of `RunProtocStep`, for all
+the files of that step. The samples of this page generate a file with it, into a directory of its
+own:
+
+[source,zig]
+----
+include::example$example/build.zig[tag=unknown-step,indent=0]
+----
+
+The samples are tests of `samples/unknown.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use these messages: `Small`, generated with the option,
+
+[source,protobuf]
+----
+include::example$example/samples/protos_unknown/unknown.proto[]
+----
+
+and a newer version of it, `Large`, and `SmallDropped`, generated without the option:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/large.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/unknown.zig[tag=imports,indent=0]
+----
+
+The samples encode with this function:
+
+[source,zig]
+----
+include::example$example/samples/unknown.zig[tag=encode,indent=0]
+----
+
+== Keep the unknown fields
+
+A message generated with the option has a field `_unknown_fields`, which holds the encoded fields
+that the decoder did not know. The encoder writes them after the known fields: the output has the
+same fields as the input, but not always in the same order. Here the unknown field comes last in
+the input too, so the bytes are the same. `deinit` frees them.
+
+[source,zig]
+----
+include::example$example/samples/unknown.zig[tag=keep,indent=0]
+----
+
+== Without the option
+
+Without the option, the message has no such field, and the decoder drops the unknown fields:
+
+[source,zig]
+----
+include::example$example/samples/unknown.zig[tag=drop,indent=0]
+----

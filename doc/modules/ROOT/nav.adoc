@@ -3,6 +3,7 @@
 * xref:generating-code.adoc[]
 * xref:memory.adoc[]
 * xref:default-values.adoc[]
+* xref:unknown-fields.adoc[]
 * xref:json.adoc[]
 * xref:editions.adoc[]
 * xref:extensions.adoc[]
