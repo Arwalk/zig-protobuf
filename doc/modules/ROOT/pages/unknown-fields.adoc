@@ -5,7 +5,7 @@ newer version of the program that has more fields. By default, the decoder drops
 generator option `preserve_unknown_fields`, the generated messages keep them, and the encoder
 writes them again: a program can pass on a message from a newer version without losing its fields.
 
-The option is set in the options of `RunProtocStep`, for all
+The option is set in the options of `RunProtocStep` (refer to xref:protoc-options.adoc[]), for all
 the files of that step. The samples of this page generate a file with it, into a directory of its
 own:
 

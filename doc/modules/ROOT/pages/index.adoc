@@ -24,6 +24,7 @@ Each version of zig-protobuf has its own documentation: choose it in the version
 
 * xref:getting-started.adoc[] adds zig-protobuf to a project, and decodes and encodes a message.
 * xref:generating-code.adoc[] generates Zig code from `.proto` files.
+* xref:protoc-options.adoc[] lists the options of the generation step.
 
 == Topics
 

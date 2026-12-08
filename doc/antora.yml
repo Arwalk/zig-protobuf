@@ -15,3 +15,8 @@ ext:
       dir: tests/source_protoc
       files: build.zig
       into: modules/ROOT/examples/source_protoc
+  - scan:
+      # The root of the repository: a path that starts with . is relative to doc.
+      dir: ~+
+      files: build_util.zig
+      into: modules/ROOT/examples/library
