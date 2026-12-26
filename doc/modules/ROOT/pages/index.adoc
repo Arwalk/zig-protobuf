@@ -1,43 +1,62 @@
 = zig-protobuf
+:page-role: home
+:navtitle: Home
 
-zig-protobuf implements https://protobuf.dev/[protocol buffers] in Zig, for `proto2`, `proto3`
-and https://protobuf.dev/editions/overview/[editions] (up to edition 2026), including extensions.
+[.lead]
+https://protobuf.dev/[Protocol buffers] for Zig. Generate Zig code from your `.proto` files, then
+encode and decode messages in the binary format and in JSON, for `proto2`, `proto3` and editions up
+to 2026, including extensions.
+
+[.start]
+****
+*Start here.* xref:getting-started.adoc[] adds the library to your project, and decodes and encodes
+a first message:
+
+[source,sh,subs=attributes+]
+----
+zig fetch --save "git+https://github.com/Arwalk/zig-protobuf#{git-ref}"
+----
+****
+
+[.topic-group]
+--
+[discrete]
+== Generate code
+
+* xref:generating-code.adoc[]: from `.proto` files, in your build.
+* xref:protoc-options.adoc[]: the options of the generation step.
+* xref:editions.adoc[]: how the features of editions map to Zig.
+* xref:options.adoc[]: the options of your declarations, as constants.
+* xref:generated-names.adoc[]: reserved and quoted names.
+--
+
+[.topic-group]
+--
+[discrete]
+== Use messages
+
+* xref:memory.adoc[]: what is allocated, and who frees it.
+* xref:default-values.adoc[]: presence, and default values.
+* xref:unknown-fields.adoc[]: keep the fields that a message does not declare.
+* xref:json.adoc[]: the JSON format, well-known types and `Any`.
+* xref:extensions.adoc[]: set and get extensions, and use them with JSON.
+* xref:cycles.adoc[]: find the messages that lead back to themselves.
+* xref:streaming.adoc[]: decode without allocating.
+* xref:services.adoc[]: the generated service interfaces.
+--
+
+The xref:attachment$api/index.html[API reference] lists every declaration of the library.
 
 == State of the implementation
 
-This project is mature enough to be used in production. It passes the upstream
+zig-protobuf is mature enough to be used in production. It passes the upstream
 https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/conformance[conformance suite] (protobuf
 v36.2) for the proto2, proto3 and editions test messages, in binary and JSON. The text format is
 not supported.
 
 == Which branch?
 
-The `master` branch always targets the latest stable version of Zig.
-
-If you want a version targeting the development version of Zig (Zig's master branch), use the
-`zig-master` branch. It is updated regularly to be compatible, and master is merged into it
-regularly.
-
-Each version of zig-protobuf has its own documentation: choose it in the version menu.
-
-== Start
-
-* xref:getting-started.adoc[] adds zig-protobuf to a project, and decodes and encodes a message.
-* xref:generating-code.adoc[] generates Zig code from `.proto` files.
-* xref:protoc-options.adoc[] lists the options of the generation step.
-
-The xref:attachment$api/index.html[API reference] lists the declarations of the library.
-
-== Topics
-
-* xref:memory.adoc[] explains what the functions allocate, and who frees it.
-* xref:default-values.adoc[] explains the presence of a field, and how to read and write its value.
-* xref:unknown-fields.adoc[] keeps the fields that a message does not declare.
-* xref:json.adoc[] encodes and decodes messages in JSON, with the well-known types and `Any`.
-* xref:editions.adoc[] maps the features of editions, proto2 and proto3 to Zig.
-* xref:extensions.adoc[] sets and gets extensions, and uses them with JSON.
-* xref:options.adoc[] reads the standard and custom options of the declarations.
-* xref:cycles.adoc[] finds the messages that lead back to themselves.
-* xref:streaming.adoc[] walks a message one field at a time, without allocating.
-* xref:generated-names.adoc[] lists the names that the generator reserves, and quotes.
-* xref:services.adoc[] implements and calls the generated service interfaces.
+The `master` branch always targets the latest stable version of Zig. For the development version of
+Zig (Zig's master branch), use the `zig-master` branch: it is updated regularly to be compatible,
+and master is merged into it regularly. Each version of zig-protobuf has its own documentation:
+choose it in the version menu.

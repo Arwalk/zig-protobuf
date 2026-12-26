@@ -224,6 +224,20 @@ with `zig build docs` and the Zig of `.github/workflows/docs.yml`. Update that v
 other workflows when the Zig of `master` changes. A version whose code does not compile with it
 gets a page that says so, instead of its API reference.
 
+### Light and dark themes
+
+The site follows the light or dark theme of the system, unless the reader chose one with the button
+of the header (`doc/site/supplemental-ui/js/theme.js`). The colours are the variables at the top of
+`doc/site/supplemental-ui/css/zig-protobuf.css`: give each new colour a light value (the one of the
+default UI, when it overrides a rule of the UI) and a dark value. The dark values are written twice;
+`npm test` checks that both copies match, and that each text of the dark theme has a contrast of at
+least 4.5:1 (`doc/site/test/colors.test.js`: add the new pairs there). The code takes the colours of `github-light` and `github-dark`. The API
+reference is Zig's own page: it follows the theme of the system only.
+
+The site is built with a copy of the default Antora UI, `doc/site/ui-bundle.zip` (its stable build
+of 2026-12-03), so that the overrides of `supplemental-ui` always apply to the same UI. To update it,
+replace the file, then check the overrides against its `css/site.css` and its partials.
+
 ### Versions
 
 The site has a version for `master` and for each `v*` tag that has `doc/antora.yml`, built from

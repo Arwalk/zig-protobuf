@@ -1,16 +1,22 @@
 * xref:index.adoc[]
 * xref:getting-started.adoc[]
+
+.Generate code
 * xref:generating-code.adoc[]
 * xref:protoc-options.adoc[]
+* xref:editions.adoc[]
+* xref:options.adoc[]
+* xref:generated-names.adoc[]
+
+.Use messages
 * xref:memory.adoc[]
 * xref:default-values.adoc[]
 * xref:unknown-fields.adoc[]
 * xref:json.adoc[]
-* xref:editions.adoc[]
 * xref:extensions.adoc[]
-* xref:options.adoc[]
 * xref:cycles.adoc[]
 * xref:streaming.adoc[]
-* xref:generated-names.adoc[]
 * xref:services.adoc[]
+
+.Reference
 * xref:attachment$api/index.html[API reference]
