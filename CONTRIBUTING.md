@@ -196,7 +196,8 @@ Documentation site
 The documentation site, https://arwalk.github.io/zig-protobuf/, is built with [Antora](https://antora.org/)
 from `doc/`. Its pages are in `doc/modules/ROOT/pages`, and `doc/site` builds it (Node.js 22).
 
-To preview the documentation of your checkout, with its uncommitted changes:
+To preview the documentation of your checkout, with its uncommitted changes (with Zig 0.17.1 on
+your `PATH`: the build runs `zig build docs` for the API reference):
 
 ```sh
 cd doc/site
@@ -204,8 +205,10 @@ npm ci
 npm run check
 ```
 
-Then open `doc/site/build/site/index.html`. `npm test` runs the tests of the extensions in
-`doc/site/extensions`.
+Then open `doc/site/build/site/index.html`. The API reference loads its files with `fetch`, which
+a browser refuses for files on disk: to read it, serve the site, for example with
+`python3 -m http.server -d build/site`. `npm test` runs the tests of the extensions in
+`doc/site/extensions` and of `doc/site/api-docs.js`.
 
 ### Code samples
 
@@ -213,6 +216,13 @@ A code block of a page only includes code from a source that CI builds and runs,
 `doc/example`, with `include::example$...[]`. A block with code typed in the page fails the build,
 except for shell commands (`sh`, `shell`, `console`). To show a new source, add it to the
 collector in `doc/antora.yml`.
+
+### API reference
+
+Each version of the site has the API reference of its code, which `doc/site/api-docs.js` builds
+with `zig build docs` and the Zig of `.github/workflows/docs.yml`. Update that version with the
+other workflows when the Zig of `master` changes. A version whose code does not compile with it
+gets a page that says so, instead of its API reference.
 
 ### Versions
 

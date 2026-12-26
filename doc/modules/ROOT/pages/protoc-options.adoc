@@ -1,0 +1,39 @@
+= The options of RunProtocStep
+
+`RunProtocStep` runs `protoc` with the generator of zig-protobuf, and writes the generated files
+into a directory of your project (refer to xref:generating-code.adoc[] for a whole `build.zig`).
+Two functions create it:
+
+* `RunProtocStep.create(owner, target, options)` builds the generator for `target`, unless
+`options.generator` gives one. As the generator runs during the build, give it the target of the
+machine that runs the build: `b.graph.host`. It builds the generator, and finds `protoc`, from the
+sources of `owner`: without `options.generator`, `owner` must be the builder of the zig-protobuf
+dependency, `protobuf_dep.builder`.
+* `RunProtocStep.createWithGenerator(owner, generator, options)` uses a generator that you built.
+The `protoc-gen-zig` artifact of the zig-protobuf dependency is one, but it is built for the target
+that you give to `b.dependency`: when you cross-compile, give the dependency the host target, or use
+`create` with `b.graph.host`.
+
+Both take these options, from `build_util.zig` of the library:
+
+[source,zig]
+----
+include::example$library/build_util.zig[tag=options,indent=0]
+----
+
+* `source_files`: the `.proto` files to generate. The generator writes one file per package, at
+the path of the package: `a.b` gives `a/b.pb.zig` in `destination_directory`.
+* `include_directories`: the directories where `protoc` finds the files that the sources import.
+`protoc` finds the well-known types of `google/protobuf` on its own.
+* `destination_directory`: the directory of the generated files, which the step creates and formats
+with `zig fmt`.
+* `protoc`: by default, the step downloads Google's release of `protoc`. `protocFromSource` builds it
+from its sources instead (refer to xref:generating-code.adoc#_building_protoc_from_source[Building
+protoc from source]).
+* `preserve_unknown_fields`: refer to xref:unknown-fields.adoc[].
+* `experimental_editions`: refer to xref:editions.adoc#_the_development_edition[Editions].
+
+The generator options apply to all the files of a step. To generate some files with other options,
+use another step, with another destination directory: two steps that generate the same package
+(for example `google/protobuf.pb.zig`, for the files that import well-known types) would overwrite
+each other's file, and two steps that write into the same directory may run at the same time.

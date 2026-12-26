@@ -23,6 +23,10 @@ jobs:
         with:
           # The published site is built from the branches and the tags.
           fetch-depth: 0
+      # The collector builds the API reference with `zig build docs`.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: "0.17.1"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -63,6 +67,9 @@ jobs:
           fetch-depth: 0
       # refs.js only builds local branches.
       - run: git show-ref --quiet refs/remotes/origin/zig-master && git branch -f zig-master origin/zig-master || true
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: "0.17.1"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
