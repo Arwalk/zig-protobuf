@@ -1,0 +1,94 @@
+= Editions
+
+https://protobuf.dev/editions/overview/[Editions] replace the `syntax` keyword with fine grained
+_features_, which can be set for a whole file or for individual fields and enums. `proto2` and
+`proto3` are handled as the legacy editions they correspond to, so the same rules apply to all
+three. The generator resolves the features of every element, and maps them to Zig.
+
+The samples of this page are tests of `samples/editions.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the messages of `samples/protos/editions.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/editions.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=imports,indent=0]
+----
+
+== Field presence
+
+`field_presence = EXPLICIT` makes an optional field, `?T = null`. Its `+[default = ...]+` value is
+in the `defaults` declaration of the message (refer to xref:default-values.adoc[]).
+`field_presence = IMPLICIT` makes a plain field `T`, which holds the zero value and does not encode
+it. `field_presence = LEGACY_REQUIRED` makes a plain field `T`, always encoded, with its
+`+[default = ...]+` value if it declares one (refer to
+xref:default-values.adoc#_other_fields[Default values: other fields]).
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=presence,indent=0]
+----
+
+== Enums
+
+`enum_type = OPEN` makes a non-exhaustive Zig enum (with `_`), which keeps the values that the enum
+does not declare. `enum_type = CLOSED` makes an exhaustive Zig enum: the decoder does not store a
+value that the enum does not declare. With the generator option `preserve_unknown_fields`, the
+decoder keeps it in the unknown fields of the message, and the encoder writes it again.
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=enums,indent=0]
+----
+
+== Encoding
+
+`repeated_field_encoding = PACKED` encodes the values of a repeated scalar field in one record, and
+`EXPANDED` encodes one record per value. `message_encoding = DELIMITED` encodes a message as a
+group. The samples compare the encoded bytes with this function:
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=expect-encoded,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=repeated,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=delimited,indent=0]
+----
+
+== UTF-8 validation
+
+With `utf8_validation = VERIFY`, a string that is not valid UTF-8 fails to decode:
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=utf8,indent=0]
+----
+
+== Descriptors
+
+The features are also in the descriptors of the fields, in `_desc_table`: the encoding of a repeated
+field is its type, `.packed_repeated` or `.repeated`, and the other features are in `features`. You
+do not need them to use the messages, but code that goes through the fields of a message can read
+them:
+
+[source,zig]
+----
+include::example$example/samples/editions.zig[tag=descriptors,indent=0]
+----
+
+== The development edition
+
+The in-development `edition = "UNSTABLE"` is rejected by default, as its features may change in
+any protobuf release. To accept it, set `.experimental_editions = true` in the options of
+`RunProtocStep`, which passes `--experimental_editions` to protoc and to the generator.

@@ -8,14 +8,13 @@ Documentation: https://arwalk.github.io/zig-protobuf/
 ## State of the implementation
 
 This repository implements [protocol buffers](https://protobuf.dev/) for `proto2`, `proto3` and
-[editions](https://protobuf.dev/editions/overview/) (up to edition 2026), including
-[extensions](doc/legacy.md#extensions).
+[editions](https://protobuf.dev/editions/overview/) (up to edition 2026), including extensions.
 
 This project is mature enough to be used in production. It passes the upstream
 [conformance suite](conformance/) (protobuf v36.2) for the proto2, proto3 and editions test messages, in binary and JSON. The text format is not supported.
 
-The sections below are enough to start. [doc/legacy.md](doc/legacy.md) has the rest, such as
-default values, extensions, options, streaming decode and the update from version 5.
+The sections below are enough to start. The [documentation site](https://arwalk.github.io/zig-protobuf/)
+has the rest, such as default values, editions, extensions, options, cycles and streaming decode.
 
 Most of the code below comes from [doc/example](doc/example/), a small project. To build and run it,
 run `zig build run` in `doc/example`.

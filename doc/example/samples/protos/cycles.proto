@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package cycles;
+
+message Node {
+  int32 id = 1;
+  Node next = 2;
+}
+
+message Leaf {
+  int32 id = 1;
+}
