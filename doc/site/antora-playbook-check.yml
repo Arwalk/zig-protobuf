@@ -1,0 +1,32 @@
+# Builds the documentation of the current checkout only, with its uncommitted changes: for pull
+# requests and for a local preview (`npm run check`, then open build/site/index.html).
+# antora-playbook.yml builds the published site.
+site:
+  title: zig-protobuf
+  start_page: ROOT::index.adoc
+antora:
+  extensions:
+  - ./extensions/listings.js
+  - ./extensions/highlight.js
+  - '@antora/collector-extension'
+content:
+  sources:
+  - url: ../..
+    branches: HEAD
+    start_path: doc
+    version: local
+asciidoc:
+  attributes:
+    # The git ref of the version, for `zig fetch` and links to GitHub.
+    git-ref: master@
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+  supplemental_files: ./supplemental-ui
+runtime:
+  log:
+    # A missing include file is an error, a missing tag a warning: both fail.
+    failure_level: warn
+output:
+  dir: ./build/site

@@ -1,0 +1,17 @@
+# The documentation of zig-protobuf, built with Antora from doc/site.
+name: ROOT
+title: zig-protobuf
+# No version key: the playbooks derive the version from the git ref.
+nav:
+- modules/ROOT/nav.adoc
+ext:
+  collector:
+  # The pages include code from these sources, which CI builds and runs.
+  - scan:
+      dir: doc/example
+      files: '{build.zig,build.zig.zon,expected_output.txt,proto/**,src/**}'
+      into: modules/ROOT/examples/example
+  - scan:
+      dir: tests/source_protoc
+      files: build.zig
+      into: modules/ROOT/examples/source_protoc

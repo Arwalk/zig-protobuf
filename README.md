@@ -2,6 +2,8 @@
 
 <img src="logo.svg" width="50%">
 
+Documentation: https://arwalk.github.io/zig-protobuf/
+
 
 ## State of the implementation
 
