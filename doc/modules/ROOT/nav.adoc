@@ -8,3 +8,4 @@
 * xref:cycles.adoc[]
 * xref:streaming.adoc[]
 * xref:generated-names.adoc[]
+* xref:services.adoc[]

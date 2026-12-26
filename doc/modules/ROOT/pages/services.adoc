@@ -1,0 +1,146 @@
+= Services
+
+zig-protobuf generates code for the `service` definitions of protocol buffers: for each service, a
+function that returns a struct type of function pointers, one per method, for the user data type
+and the error set that you give. This provides a flexible, type-safe interface for implementing
+gRPC-compatible services with your own server context.
+
+NOTE: This generates service interfaces only. It does not include a gRPC transport layer: you
+implement your own server logic and transport.
+
+The samples of this page are tests of `samples/services.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the service of `samples/protos/services.proto`, which has a
+method of each kind:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/services.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=imports,indent=0]
+----
+
+== Context and errors
+
+The generated function takes the type of the data that the implementation gets with each call,
+and the error set of the methods.
+
+The methods of streaming calls exchange messages through `std.Io.Queue` values, whose operations
+need a `std.Io`. The methods do not get one: keep it in the user data. The responses of these
+samples hold allocated strings, so the user data also holds the allocator of the responses, an
+arena that the caller frees all at once after the calls.
+
+The error set holds the errors of everything the methods do: the queue operations fail with
+`error.Closed` and `error.Canceled`, and the allocations with `error.OutOfMemory`.
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=context,indent=0]
+----
+
+== The generated type
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=generated,indent=0]
+----
+
+The type has the name and the package of the service, and a field per method, a function pointer.
+If the service has options, it also has their declarations (refer to xref:options.adoc[]).
+
+* A unary method gets the user data and the request, and returns the response.
+* A server streaming method gets the request and a queue for the responses (`writer_queue`).
+* A client streaming method gets a queue of the requests (`reader_queue`), and returns the response.
+* A bidirectional streaming method gets both queues.
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=generated-type,indent=0]
+----
+
+== The implementation
+
+An implementation is a value of the generated type: a function for each method. Each function must
+coerce to the type of its field: the same parameters and result, and at most the errors of the
+error set.
+
+A message that goes through a queue is copied as a value: its strings and lists still point to the
+memory of the side that put it.
+
+The library does not say who closes a queue. In these samples, the caller closes the queue of the
+requests when it has put them all, and the implementation closes the queue of the responses when it
+returns, also on error. After `close`, a put returns `error.Closed`, and a get returns the messages
+that are left, then `error.Closed`.
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=implementation,indent=0]
+----
+
+== Calls
+
+The samples call the methods in a single thread, so each queue has the room for all its messages: a
+put on a full queue, or a get on an empty queue that is not closed, waits for the other side, which
+in a single thread never comes. In concurrent code, close the queues in a `defer`, so that the other
+side does not wait forever when a call fails.
+
+A unary call:
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=unary,indent=0]
+----
+
+A server streaming call:
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=server-stream,indent=0]
+----
+
+A client streaming call:
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=client-stream,indent=0]
+----
+
+A bidirectional streaming call:
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=bidi,indent=0]
+----
+
+When a method fails, it still closes its queue of responses:
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=error-close,indent=0]
+----
+
+== Several implementations
+
+The same service can have several implementations, for example one for tests of the code that
+calls it:
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=stub,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=two-implementations,indent=0]
+----
+
+An implementation can also use another user data type, or another error set: `pb.Search` makes a
+different type for each.
+
+[source,zig]
+----
+include::example$example/samples/services.zig[tag=types,indent=0]
+----
