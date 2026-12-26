@@ -1,0 +1,138 @@
+= Default values
+
+The samples of this page are tests of `samples/defaults.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use this message and this enum, of
+`samples/protos/defaults.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/defaults.proto[]
+----
+
+The build generates them into `samples/generated/defaults.pb.zig` (refer to
+xref:generating-code.adoc[]), which the samples import:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=imports,indent=0]
+----
+
+== Presence and value
+
+A field with explicit presence, such as an `optional` field of a proto2 file, has two properties:
+
+. Its presence: the field is set or not set.
+. Its value. A set field has the value that it holds. A field that is not set has its default
+value.
+
+In Zig, an optional field (`?T`) holds the two properties: `null` shows that the field is not set.
+The generator puts the declared default values in the `defaults` declaration of the message, here
+`Settings.defaults.retries`, `Settings.defaults.name` and `Settings.defaults.level`. To get the
+value of a field, use the default value when the field is not set:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=not-set,indent=0]
+----
+
+To set a field to its default value, set it explicitly. The encoder then writes the field:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=set-default,indent=0]
+----
+
+The library does not use `defaults` during encoding or decoding. It is only for your code.
+
+== Encoding
+
+The encoder examines only the presence of a field. It does not compare the value with the default
+value. The samples compare the encoded bytes with this function:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=expect-encoded,indent=0]
+----
+
+The encoder writes a field that is set, also when its value is equal to the default value:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=encode-set,indent=0]
+----
+
+The encoder does not write a field that is not set:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=encode-not-set,indent=0]
+----
+
+== Decoding
+
+The decoder sets the fields that are in its input, and only those:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=decode-set,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=decode-missing,indent=0]
+----
+
+For `retries`, whose default value is 5:
+
+[cols="1,1,2"]
+|===
+|Sender |Wire |Receiver
+
+|Does not set `retries`
+|no data
+|`retries == null`, the value is 5
+
+|Sets `retries` to 5
+|`retries = 5`
+|`retries == 5`
+
+|Sets `retries` to 7
+|`retries = 7`
+|`retries == 7`
+|===
+
+The receiver can find the difference between the first two rows. The value is the same, but the
+presence is different.
+
+== Other fields
+
+A required field (proto2 `required`) is a plain field (`T`). The encoder always writes it, also
+when its value is zero:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=required,indent=0]
+----
+
+The decoder does not reject a message without a required field: the field gets its default value.
+That is its declared default if it has one. A closed enum, such as an enum of a proto2 file, that
+has no declared default gets its first value, which is not always zero:
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=closed-enum,indent=0]
+----
+
+A field with implicit presence, such as a scalar field of a proto3 file that is not `optional`,
+has no presence. Its default value is always zero, and the encoder does not write the zero value:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/implicit.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/defaults.zig[tag=implicit,indent=0]
+----
