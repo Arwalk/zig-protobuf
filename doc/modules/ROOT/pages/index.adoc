@@ -36,6 +36,7 @@ zig fetch --save "git+https://github.com/Arwalk/zig-protobuf#{git-ref}"
 == Use messages
 
 * xref:memory.adoc[]: what is allocated, and who frees it.
+* xref:comptime.adoc[]: encode and decode at compile time.
 * xref:default-values.adoc[]: presence, and default values.
 * xref:unknown-fields.adoc[]: keep the fields that a message does not declare.
 * xref:json.adoc[]: the JSON format, well-known types and `Any`.

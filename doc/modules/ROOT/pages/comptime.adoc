@@ -1,0 +1,66 @@
+= Compile time
+
+Messages can be encoded and decoded at compile time, with the same functions as at run time. The
+program then holds the result, and does no work for it: for example the bytes of a message that never
+changes, or a configuration that the build embeds.
+
+The samples of this page are in `samples/comptime.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], and
+`zig build test` checks their results there. They use the messages of `samples/protos/comptime.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/comptime.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/comptime.zig[tag=imports,indent=0]
+----
+
+== Encode
+
+The value of a constant of a file is computed at compile time. Encode the message into a buffer of
+the block, and return a copy of the bytes written, as an array:
+
+[source,zig]
+----
+include::example$example/samples/comptime.zig[tag=encode,indent=0]
+----
+
+`encode` allocates temporary memory for some submessages (refer to xref:memory.adoc[]). At compile
+time, a `std.heap.FixedBufferAllocator` gives it that memory. If a buffer is too small, the program
+does not compile.
+
+The program uses the array like any other constant:
+
+[source,zig]
+----
+include::example$example/samples/comptime.zig[tag=encoded,indent=0]
+----
+
+== Decode
+
+`decode` gives a value known at compile time, which can be used where Zig needs one, such as the size
+of an array. If the bytes are not a valid message, the program does not compile:
+
+[source,zig]
+----
+include::example$example/samples/comptime.zig[tag=decode,indent=0]
+----
+
+== Strings
+
+A decoded string points into the memory of the allocator. At compile time, this memory only exists in
+the block that decodes: Zig refuses a constant that points to it ("global variable contains reference
+to comptime var"). Thus, return a copy of the bytes, not the message:
+
+[source,zig]
+----
+include::example$example/samples/comptime.zig[tag=strings,indent=0]
+----
+
+== Limits
+
+`std.heap.FixedBufferAllocator` cannot align memory at compile time. Thus, decoding fails to compile
+when it allocates memory that needs an alignment, such as the list of a `repeated uint32` field.

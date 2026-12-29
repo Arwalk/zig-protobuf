@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package comptime_sample;
+
+message Limits {
+    uint32 max_frame = 1;
+    uint32 window = 2;
+}
+
+message Hello {
+    string name = 1;
+    uint32 version = 2;
+    Limits limits = 3;
+}

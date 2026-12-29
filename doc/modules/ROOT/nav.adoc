@@ -10,6 +10,7 @@
 
 .Use messages
 * xref:memory.adoc[]
+* xref:comptime.adoc[]
 * xref:default-values.adoc[]
 * xref:unknown-fields.adoc[]
 * xref:json.adoc[]
