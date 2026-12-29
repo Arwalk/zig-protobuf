@@ -1,0 +1,89 @@
+= Memory
+
+The library allocates with the allocator that you give to each function, and does not keep it. This
+page says what each function allocates, and who frees it.
+
+The samples of this page are tests of `samples/memory.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there with `std.testing.allocator`, which fails a test that leaks. They use
+the message of `samples/protos/memory.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/memory.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=imports,indent=0]
+----
+
+They decode these bytes:
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=bytes,indent=0]
+----
+
+== Decode and deinit
+
+`decode` allocates every string and list of the message with its allocator, and the submessages that
+are pointers (`?*T`, for a message that contains its own type, refer to xref:cycles.adoc[]); other
+submessages are held by value. `deinit` frees them all, with the same allocator:
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=decode-deinit,indent=0]
+----
+
+The decoder copies the strings: the message does not point into its input, which you can free once
+`decode` returns.
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=owned,indent=0]
+----
+
+== Messages that you build
+
+`deinit` frees every string, list and pointer to a submessage of the message. Thus, never call it on a message
+that holds memory that its allocator did not allocate, such as string literals or a submessage on
+the stack. Such a message can be used and encoded as it is:
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=literal,indent=0]
+----
+
+`dupe` copies a whole message with an allocator. The copy can be freed with `deinit`:
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=dupe,indent=0]
+----
+
+== Encode
+
+`encode` writes to its writer, and only uses its allocator for temporary memory: it frees it before
+it returns. As it allocates to encode the submessages, an arena is a good choice when these
+allocations are a bottleneck. Reset it between the messages (`arena.reset(.retain_capacity)`):
+otherwise it keeps growing.
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=encode,indent=0]
+----
+
+== Arenas
+
+To decode many messages that you free together, use an arena: free it once, without `deinit` for
+each message.
+
+[source,zig]
+----
+include::example$example/samples/memory.zig[tag=arena,indent=0]
+----
+
+JSON has its own rules: `jsonDecode` returns a `std.json.Parsed` value, whose `deinit` frees the
+message (refer to xref:json.adoc[]). Never call `deinit` on its `value`. To keep the message after
+`deinit` of the `Parsed` value, `dupe` it first.

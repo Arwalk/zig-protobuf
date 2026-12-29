@@ -4,6 +4,7 @@ const std = @import("std");
 const protobuf = @import("protobuf.zig");
 const extension = @import("extension.zig");
 const ExtensionRegistry = extension.ExtensionRegistry;
+const heldMessages = @import("cycles.zig").heldMessages;
 const builtin = @import("builtin");
 const log = if (builtin.os.tag != .freestanding) std.log.scoped(.zig_protobuf) else struct {
     // no-op log implementation for freestanding targets
@@ -243,10 +244,11 @@ pub fn decodeScalar(
 
     if (comptime scalar.isVariable()) {
         // int32 uses i64 to handle negative values sign-extended to 64 bits.
-        // uint32 uses u64 to handle over-long encodings; truncated to 32 bits.
+        // uint32 and sint32 use u64 to handle over-long encodings; truncated
+        // to 32 bits.
         const Result = if (comptime scalar == .int32)
             i64
-        else if (comptime scalar == .uint32)
+        else if (comptime scalar == .uint32 or scalar == .sint32)
             u64
         else
             comptime scalar.toType();
@@ -258,8 +260,8 @@ pub fn decodeScalar(
                 byte_count += 1;
             }
 
-            // int32/uint32 may be encoded with int64 sizing (up to 10 bytes).
-            if (scalar == .int32 or scalar == .uint32) byte_count = 10;
+            // int32/uint32/sint32 may be encoded with int64 sizing (up to 10 bytes).
+            if (scalar == .int32 or scalar == .uint32 or scalar == .sint32) byte_count = 10;
             break :b byte_count;
         };
         const consumed = for (0..max_bytes) |i| {
@@ -279,6 +281,11 @@ pub fn decodeScalar(
         }
         if (comptime scalar == .uint32) {
             return .{ @truncate(val), consumed };
+        }
+        if (comptime scalar == .sint32) {
+            // Truncated to 32 bits, then zigzag-decoded.
+            const low: u32 = @truncate(val);
+            return .{ ZigZag.decode(@as(i32, @bitCast(low))), consumed };
         }
 
         if (comptime scalar.isZigZag()) {
@@ -767,10 +774,13 @@ pub fn decodeMessage(
                     break :b try Tag.decode(reader);
                 } else break :main_loop;
             } else {
-                break :b Tag.decode(reader) catch |e| switch (e) {
+                // The message ends where the input ends, but only between
+                // two fields: the end of the input inside a tag is an error.
+                _ = reader.peekByte() catch |e| switch (e) {
                     error.EndOfStream => break :main_loop,
                     else => return e,
                 };
+                break :b try Tag.decode(reader);
             }
         };
         consumed += tag_c;
@@ -872,13 +882,10 @@ pub fn decodeMessage(
                         } else if (comptime Field == ?[]const u8) {
                             if (@field(result, field_name)) |existing| {
                                 if (existing.len > 0) {
-                                    if (comptime field_info.attrs.defaultValue(Field)) |opt| {
-                                        if (comptime opt != null) {
-                                            if (opt.?.ptr != existing.ptr) {
-                                                allocator.free(existing);
-                                            }
-                                        }
-                                    } else {
+                                    // The declared default, when there is a
+                                    // non-null one, is static memory.
+                                    const default: ?[]const u8 = comptime if (field_info.attrs.defaultValue(Field)) |opt| opt else null;
+                                    if (default == null or default.?.ptr != existing.ptr) {
                                         allocator.free(existing);
                                     }
                                 }
@@ -1435,36 +1442,17 @@ fn reachesRecords(comptime T: type) bool {
         if (@hasField(M, "_unknown_fields") or @hasField(M, "_extensions")) return true;
         quota += protobuf.evalBranchQuotaFor(M);
         @setEvalBranchQuota(quota);
-        const subs = submessageTypes(M);
-        quota += subs.len * (reached.len + subs.len);
+        const held = heldMessages(M);
+        quota += held.len * (reached.len + held.len);
         @setEvalBranchQuota(quota);
-        for (subs) |Sub| {
+        for (held) |h| {
+            if (h.kind == .repeated) continue;
             for (reached) |R| {
-                if (R == Sub) break;
-            } else reached = reached ++ .{Sub};
+                if (R == h.Message) break;
+            } else reached = reached ++ .{h.Message};
         }
     }
     return false;
-}
-
-/// The message types of the singular and oneof submessage fields of `T`.
-fn submessageTypes(comptime T: type) []const type {
-    comptime {
-        var types: []const type = &.{};
-        const desc_table = T._desc_table;
-        for (@typeInfo(@TypeOf(desc_table)).@"struct".field_names) |name| {
-            const desc: protobuf.FieldDescriptor = @field(desc_table, name);
-            switch (desc.ftype) {
-                .submessage => types = types ++ .{MessageOf(@FieldType(T, name))},
-                .oneof => |OneOf| for (@typeInfo(@TypeOf(OneOf._desc_table)).@"struct".field_names) |oo_name| {
-                    const oo_desc: protobuf.FieldDescriptor = @field(OneOf._desc_table, oo_name);
-                    if (oo_desc.ftype == .submessage) types = types ++ .{MessageOf(@FieldType(OneOf, oo_name))};
-                },
-                else => {},
-            }
-        }
-        return types;
-    }
 }
 
 test tracksMerges {
@@ -1506,15 +1494,6 @@ test tracksMerges {
     try std.testing.expect(!tracksMerges(Lists));
     try std.testing.expect(!tracksMerges(SelfRef));
     try std.testing.expect(tracksMerges(InOneof));
-}
-
-/// The message type of a singular or oneof submessage field of type `F`.
-fn MessageOf(comptime F: type) type {
-    return switch (@typeInfo(F)) {
-        .optional => |o| MessageOf(o.child),
-        .pointer => |p| p.child,
-        else => F,
-    };
 }
 
 const FlushError = std.Io.Reader.Error || std.mem.Allocator.Error || protobuf.DecodingError;

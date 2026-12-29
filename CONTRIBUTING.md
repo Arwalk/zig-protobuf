@@ -188,3 +188,58 @@ GDS advice on PRs:
 ---
 
 Thanks to https://gist.github.com/mikepea/863f63d6e37281e329f8 for the Pull Request Etiquette
+
+
+Documentation site
+===
+
+The documentation site, https://arwalk.github.io/zig-protobuf/, is built with [Antora](https://antora.org/)
+from `doc/`. Its pages are in `doc/modules/ROOT/pages`, and `doc/site` builds it (Node.js 22).
+
+To preview the documentation of your checkout, with its uncommitted changes (with Zig 0.17.1 on
+your `PATH`: the build runs `zig build docs` for the API reference):
+
+```sh
+cd doc/site
+npm ci
+npm run check
+```
+
+Then open `doc/site/build/site/index.html`. The API reference loads its files with `fetch`, which
+a browser refuses for files on disk: to read it, serve the site, for example with
+`python3 -m http.server -d build/site`. `npm test` runs the tests of the extensions in
+`doc/site/extensions` and of `doc/site/api-docs.js`.
+
+### Code samples
+
+A code block of a page only includes code from a source that CI builds and runs, such as
+`doc/example`, with `include::example$...[]`. A block with code typed in the page fails the build,
+except for shell commands (`sh`, `shell`, `console`). To show a new source, add it to the
+collector in `doc/antora.yml`.
+
+### API reference
+
+Each version of the site has the API reference of its code, which `doc/site/api-docs.js` builds
+with `zig build docs` and the Zig of `.github/workflows/docs.yml`. Update that version with the
+other workflows when the Zig of `master` changes. A version whose code does not compile with it
+gets a page that says so, instead of its API reference.
+
+### Light and dark themes
+
+The site follows the light or dark theme of the system, unless the reader chose one with the button
+of the header (`doc/site/supplemental-ui/js/theme.js`). The colours are the variables at the top of
+`doc/site/supplemental-ui/css/zig-protobuf.css`: give each new colour a light value (the one of the
+default UI, when it overrides a rule of the UI) and a dark value. The dark values are written twice;
+`npm test` checks that both copies match, and that each text of the dark theme has a contrast of at
+least 4.5:1 (`doc/site/test/colors.test.js`: add the new pairs there). The code takes the colours of `github-light` and `github-dark`. The API
+reference is Zig's own page: it follows the theme of the system only.
+
+The site is built with a copy of the default Antora UI, `doc/site/ui-bundle.zip` (its stable build
+of 2026-12-03), so that the overrides of `supplemental-ui` always apply to the same UI. To update it,
+replace the file, then check the overrides against its `css/site.css` and its partials.
+
+### Versions
+
+The site has a version for `master` and for each `v*` tag that has `doc/antora.yml`, built from
+that ref. Pushing a tag adds its version, and it becomes the default. If the documentation of a
+tag no longer builds, add the tag to `exclude` in `doc/site/antora-playbook.yml`.

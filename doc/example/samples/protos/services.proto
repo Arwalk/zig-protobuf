@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package services;
+
+message Request {
+  string query = 1;
+}
+
+message Response {
+  string result = 1;
+}
+
+service Search {
+  // Unary: one request, one response.
+  rpc Find(Request) returns (Response);
+  // Server streaming: one request, a stream of responses.
+  rpc List(Request) returns (stream Response);
+  // Client streaming: a stream of requests, one response.
+  rpc Count(stream Request) returns (Response);
+  // Bidirectional streaming: a stream of requests, a stream of responses.
+  rpc Echo(stream Request) returns (stream Response);
+}

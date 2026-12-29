@@ -1,0 +1,105 @@
+= JSON
+
+Generated messages encode to and decode from the
+https://protobuf.dev/programming-guides/json/[JSON format of protocol buffers]. One exception: by
+default, the encoder writes oneofs in a form of its own (refer to <<_oneofs>>).
+
+The samples of this page are tests of `samples/json.zig` in
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], which
+`zig build test` runs there. They use the message of `samples/protos/json.proto`:
+
+[source,protobuf]
+----
+include::example$example/samples/protos/json.proto[]
+----
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=imports,indent=0]
+----
+
+== Encode
+
+`jsonEncode` takes the options of `std.json.Stringify`, the options of the library
+(`protobuf.json.Options`), and the allocator of the result. The caller frees the result.
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=encode,indent=0]
+----
+
+== Decode
+
+`jsonDecode` takes the options of the `std.json` parser, and returns a `std.json.Parsed` value,
+which `deinit` frees with all that it holds.
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=decode,indent=0]
+----
+
+A field that the message does not declare is an error, unless the option `ignore_unknown_fields` is
+set:
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=unknown,indent=0]
+----
+
+To give options of the library to the decoder, such as the registry of the extensions (refer to
+xref:extensions.adoc[]), use `protobuf.json.decodeWithOptions`.
+
+== Oneofs
+
+By default, the encoder wraps the active field of a oneof in an object named after the oneof. This
+is the format of the previous versions of the library. To write it as in the JSON format of protocol
+buffers, for example for other implementations of protocol buffers, set
+`emit_oneof_field_name = false` in the options of the library. The decoder reads both forms:
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=oneof,indent=0]
+----
+
+== Well-known types
+
+The well-known types of `google.protobuf` have their own JSON form: a `Timestamp` and a `Duration`
+are strings, a wrapper such as `Int32Value` is its value, and a `Struct` or a `Value` is plain JSON.
+They are declarations of `protobuf.wkt`, which the generated `google/protobuf.pb.zig` imports.
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=wkt,indent=0]
+----
+
+== Any
+
+An `Any` holds an encoded message and the URL of its type. Its JSON form has the fields of that
+message, so the library needs to know the message: give it a resolver, in the global variable
+`protobuf.wkt.any_json_resolver`.
+
+The resolver converts between the JSON fields and the encoded message. `from_json` gets the options
+of the decoder (the extensions, and what is left of its recursion limit): pass them on to
+`protobuf.json.decodeWithOptions`, so that nested messages stay bounded. `to_json` allocates its
+output with the allocator that `jsonEncode` gets, and the library never frees it: give `jsonEncode`
+an arena whenever a message can hold an `Any`.
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=any-resolver,indent=0]
+----
+
+As the resolver is global, set it once at the start of the program, or put the previous one back:
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=any,indent=0]
+----
+
+Without a resolver, an `Any` with a type URL fails to encode and to decode. `jsonEncode` then
+returns `error.OutOfMemory`: `std.json` returns this error for every failure of its writer.
+
+[source,zig]
+----
+include::example$example/samples/json.zig[tag=any-without,indent=0]
+----

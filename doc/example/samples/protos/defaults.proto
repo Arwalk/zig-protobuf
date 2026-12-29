@@ -1,0 +1,16 @@
+syntax = "proto2";
+
+package defaults;
+
+enum Level {
+  LOW = 1;
+  HIGH = 2;
+}
+
+message Settings {
+  optional int32 retries = 1 [default = 5];
+  optional string name = 2 [default = "zig"];
+  optional Level level = 3 [default = HIGH];
+  required int32 id = 4;
+  required Level kind = 5;
+}

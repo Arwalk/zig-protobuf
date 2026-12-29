@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package memory;
+
+message Book {
+  string title = 1;
+  repeated string tags = 2;
+  Book sequel = 3;
+}

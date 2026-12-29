@@ -1,0 +1,62 @@
+= zig-protobuf
+:page-role: home
+:navtitle: Home
+
+[.lead]
+https://protobuf.dev/[Protocol buffers] for Zig. Generate Zig code from your `.proto` files, then
+encode and decode messages in the binary format and in JSON, for `proto2`, `proto3` and editions up
+to 2026, including extensions.
+
+[.start]
+****
+*Start here.* xref:getting-started.adoc[] adds the library to your project, and decodes and encodes
+a first message:
+
+[source,sh,subs=attributes+]
+----
+zig fetch --save "git+https://github.com/Arwalk/zig-protobuf#{git-ref}"
+----
+****
+
+[.topic-group]
+--
+[discrete]
+== Generate code
+
+* xref:generating-code.adoc[]: from `.proto` files, in your build.
+* xref:protoc-options.adoc[]: the options of the generation step.
+* xref:editions.adoc[]: how the features of editions map to Zig.
+* xref:options.adoc[]: the options of your declarations, as constants.
+* xref:generated-names.adoc[]: reserved and quoted names.
+--
+
+[.topic-group]
+--
+[discrete]
+== Use messages
+
+* xref:memory.adoc[]: what is allocated, and who frees it.
+* xref:default-values.adoc[]: presence, and default values.
+* xref:unknown-fields.adoc[]: keep the fields that a message does not declare.
+* xref:json.adoc[]: the JSON format, well-known types and `Any`.
+* xref:extensions.adoc[]: set and get extensions, and use them with JSON.
+* xref:cycles.adoc[]: find the messages that lead back to themselves.
+* xref:streaming.adoc[]: decode without allocating.
+* xref:services.adoc[]: the generated service interfaces.
+--
+
+The xref:attachment$api/index.html[API reference] lists every declaration of the library.
+
+== State of the implementation
+
+zig-protobuf is mature enough to be used in production. It passes the upstream
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/conformance[conformance suite] (protobuf
+v36.2) for the proto2, proto3 and editions test messages, in binary and JSON. The text format is
+not supported.
+
+== Which branch?
+
+The `master` branch always targets the latest stable version of Zig. For the development version of
+Zig (Zig's master branch), use the `zig-master` branch: it is updated regularly to be compatible,
+and master is merged into it regularly. Each version of zig-protobuf has its own documentation:
+choose it in the version menu.

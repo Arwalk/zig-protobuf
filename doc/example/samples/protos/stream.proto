@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package stream;
+
+message Point {
+  int32 x = 1;
+  int32 y = 2;
+}
+
+message Shape {
+  string name = 1;
+  repeated Point points = 2;
+}

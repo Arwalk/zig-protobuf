@@ -194,6 +194,14 @@ pub fn build(b: *std.Build) !void {
             }),
         }),
         b.addTest(.{
+            .name = "max_size",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/tests_max_size.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        }),
+        b.addTest(.{
             .name = "malformed_input",
             .root_module = b.createModule(.{
                 .root_source_file = b.path("tests/malformed_input.zig"),
@@ -201,7 +209,39 @@ pub fn build(b: *std.Build) !void {
                 .optimize = optimize,
             }),
         }),
+        b.addTest(.{
+            .name = "readme_snippets",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("doc/readme_snippets.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        }),
     };
+
+    // Uses of maxEncodedSize that must not compile, with a part of their error.
+    const max_size_errors = [_]struct { []const u8, []const u8 }{
+        .{ "size_of_infinite", "access of union field 'size' while field 'infinite' is active" },
+        .{ "not_a_message", "expected a message type, found u32" },
+        .{ "pointer", "expected a message type, found *wkt.Timestamp" },
+        .{ "encode_no_alloc_infinite", "encodeNoAlloc needs a message with a maxEncodedSize, and wkt.Any can take any number of bytes" },
+    };
+    for (max_size_errors) |case| {
+        const options = b.addOptions();
+        options.addOption([]const u8, "case", case[0]);
+        const object = b.addObject(.{
+            .name = b.fmt("max_size_error_{s}", .{case[0]}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/max_size_errors.zig"),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        object.root_module.addImport("protobuf", module);
+        object.root_module.addOptions("build_options", options);
+        object.expect_errors = .{ .contains = case[1] };
+        test_step.dependOn(&object.step);
+    }
 
     const convertStep = RunProtocStep.createWithGenerator(b, exe, .{
         .destination_directory = b.path("tests/.generated"),
@@ -218,6 +258,8 @@ pub fn build(b: *std.Build) !void {
             b.path("tests/protos_for_test/editions2026.proto"),
             b.path("tests/protos_for_test/extensions.proto"),
             b.path("tests/protos_for_test/extensions_editions.proto"),
+            b.path("tests/protos_for_test/keyword_package.proto"),
+            b.path("tests/protos_for_test/keywords.proto"),
             b.path("tests/protos_for_test/options.proto"),
             b.path("tests/protos_for_test/test_service.proto"),
             b.path("tests/protos_for_test/whitespace-in-name.proto"),
@@ -288,4 +330,34 @@ pub fn build(b: *std.Build) !void {
     });
 
     bootstrap.dependOn(bootstrapConversion.step);
+
+    // The API reference, that the documentation site publishes with each version. Its artifact has
+    // the name that users import: the viewer of the reference takes `<name>.zig` as the root of the
+    // module, and otherwise the first file it finds.
+    const docs_object = b.addObject(.{ .name = "protobuf", .root_module = module });
+    const docs = b.addInstallDirectory(.{
+        .source_dir = docs_object.getEmittedDocs(),
+        .install_dir = .prefix,
+        .install_subdir = "docs",
+    });
+    b.step("docs", "Build the API reference into zig-out/docs").dependOn(&docs.step);
+
+    const readme_snippets = b.addExecutable(.{
+        .name = "readme_snippets",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("doc/readme_snippets.zig"),
+            .target = b.graph.host,
+        }),
+    });
+    for ([_][2][]const u8{
+        .{ "check", "Check that the code blocks of the README are equal to their sources" },
+        .{ "update", "Update the code blocks of the README from their sources" },
+    }) |command| {
+        const run = b.addRunArtifact(readme_snippets);
+        run.addArgs(&.{ command[0], "README.md" });
+        // It reads the files that the README names.
+        run.setCwd(b.path("."));
+        run.has_side_effects = true;
+        b.step(b.fmt("{s}-readme", .{command[0]}), command[1]).dependOn(&run.step);
+    }
 }

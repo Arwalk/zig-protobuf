@@ -154,6 +154,9 @@ pub const TestAllTypesEditionUnstable = struct {
         key: i32 = 0,
         value: i32 = 0,
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .sfixed32 }),
             .value = fd(2, .{ .scalar = .sfixed32 }),
@@ -231,6 +234,9 @@ pub const TestAllTypesEditionUnstable = struct {
     pub const MapBoolBoolEntry = struct {
         key: bool = false,
         value: bool = false,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fd(1, .{ .scalar = .bool }),
@@ -310,6 +316,9 @@ pub const TestAllTypesEditionUnstable = struct {
         key: []const u8 = &.{},
         value: []const u8 = &.{},
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fdf(2, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
@@ -387,6 +396,9 @@ pub const TestAllTypesEditionUnstable = struct {
     pub const MapStringForeignMessageEntry = struct {
         key: []const u8 = &.{},
         value: ?ForeignMessageEditionUnstable = null,
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
@@ -466,6 +478,9 @@ pub const TestAllTypesEditionUnstable = struct {
         key: []const u8 = &.{},
         value: ForeignEnumEditionUnstable = @fromBackingInt(0),
 
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
+
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),
             .value = fd(2, .@"enum"),
@@ -543,6 +558,9 @@ pub const TestAllTypesEditionUnstable = struct {
     pub const MapStringBytesEntry = struct {
         key: []const u8 = &.{},
         value: []const u8 = &.{},
+
+        /// This message is the entry of a map field.
+        pub const _map_entry = true;
 
         pub const _desc_table = .{
             .key = fdf(1, .{ .scalar = .string }, .{ .utf8_validation = .verify }),

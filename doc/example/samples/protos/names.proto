@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package names;
+
+// Names that are Zig keywords.
+enum Status {
+  ok = 0;
+  error = 1;
+}
+
+message Result {
+  Status status = 1;
+  int32 const = 2;
+}

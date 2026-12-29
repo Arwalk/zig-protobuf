@@ -1,0 +1,51 @@
+= Generating .zig files out of .proto definitions
+
+You can generate the code as a step of the build of your application. Take this definition, in
+`proto/project.proto`:
+
+[source,protobuf]
+----
+include::example$example/proto/project.proto[]
+----
+
+These parts of `build.zig` create a `zig build gen-proto` command for your project:
+
+[source,zig]
+----
+include::example$example/build.zig[tag=gen-proto-import,indent=0]
+----
+
+[source,zig]
+----
+include::example$example/build.zig[tag=gen-proto,indent=0]
+----
+
+The path of the generated file is the package: `src/proto/example.pb.zig` here, and
+`src/proto/a/b.pb.zig` for a package `a.b`. Each message is a struct, with functions such as
+`decode`, `encode` and `deinit`. A map is a list of entries:
+
+[source,zig]
+----
+include::example$example/src/proto/example.pb.zig[lines=9..26]
+----
+
+== Building protoc from source
+
+If you do not want a binary downloaded into your build, `protocFromSource` builds `protoc` from its
+sources, with nothing but the Zig toolchain. Use it in the options of `RunProtocStep`:
+
+[source,zig]
+----
+include::example$source_protoc/build.zig[tag=protoc-from-source,indent=0]
+----
+
+This is the same version of `protoc` as the download, and it finds the well-known types such as
+`google/protobuf/timestamp.proto` on its own. It is always built for the machine that runs the
+build, whatever your `target` is.
+
+The first build costs a download of about 12 MB of sources, close to 3 minutes of compilation on 16
+cores, and about 1 GB in `.zig-cache`. Later builds reuse the cache.
+
+The sources are only fetched by a call to `protocFromSource`, whatever step you run, and the Google
+release is then not downloaded. To make it a choice in your project, only call it when needed, for
+example behind a build option.

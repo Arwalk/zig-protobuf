@@ -53,6 +53,36 @@ jobs:
       - run: "! ls tests/source_protoc/zig-pkg/*/bin/protoc*"
         shell: bash
 
+  example:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{matrix.os}}
+    steps:
+      - uses: actions/checkout@v2
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: "0.17.1"
+      - run: zig build run
+        working-directory: doc/example
+      - run: zig build test
+        working-directory: doc/example
+      # The README and the documentation show the generated code: it must be all there, and up to date.
+      - run: rm -r src/proto samples/generated samples/generated_unknown && zig build gen-proto
+        working-directory: doc/example
+        shell: bash
+      - run: git add -A doc/example && git diff --cached --exit-code doc/example
+        if: matrix.os == 'ubuntu-latest'
+
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: "0.17.1"
+      - run: zig build check-readme
+
   conformance:
     runs-on: ubuntu-latest
     steps:
@@ -73,11 +103,45 @@ jobs:
         with:
           version: "0.17.1"
       - run: zig build
-      - run: zig build benchmark
+      - run: zig build test
         working-directory: benchmark
-      - run: zig build generate-dataset
+      - run: zig build benchmark -- --quick
         working-directory: benchmark
       
+  # Instructions per run of each benchmark, counted with cachegrind, in the
+  # job summary. On a pull request, the harness of the pull request is also
+  # built against the library of its base, and the change is shown. Report
+  # only: the job does not fail on the numbers.
+  instructions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+        with:
+          fetch-depth: 0
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: "0.17.1"
+      - run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Build the harness against the library of the base
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add ../base ${{ github.event.pull_request.base.sha }}
+          rm -rf ../base/benchmark
+          cp -r benchmark ../base/benchmark
+          cd ../base/benchmark
+          zig build install -Doptimize=fast -Dcpu=baseline
+      - run: zig build install -Doptimize=fast -Dcpu=baseline
+        working-directory: benchmark
+      - name: Count the instructions
+        run: |
+          builds=()
+          if [ -x ../../base/benchmark/zig-out/bin/benchmark ]; then
+            builds+=("base=../../base/benchmark/zig-out/bin/benchmark")
+          fi
+          builds+=("head=zig-out/bin/benchmark")
+          ./instructions.sh fixtures "${builds[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        working-directory: benchmark
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -85,4 +149,5 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: "0.17.1"
-      - run: zig fmt --check src/protobuf.zig
+      - run: zig fmt --check src/protobuf.zig src/cycles.zig doc src/max_size.zig
+      - run: zig test -OReleaseSmall src/protobuf.zig

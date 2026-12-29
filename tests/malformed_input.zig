@@ -718,3 +718,52 @@ test "malformed input: repeated submessages merge in linear time" {
         }
     }
 }
+
+test "malformed input: std.json.parseFromSlice bounds JSON nesting by itself" {
+    // Without `decodeWithOptions`, the parse hooks start a decode state of
+    // their own, with the default limit.
+    const gpa = testing.allocator;
+    const limit = protobuf.wire.default_recursion_limit;
+
+    const Node = selfref.SelfRefNode;
+    const ok = try nestedJson(gpa, limit, "{\"node\":", "{}", "}");
+    defer gpa.free(ok);
+    const parsed = try std.json.parseFromSlice(Node, gpa, ok, .{});
+    parsed.deinit();
+    const too_deep = try nestedJson(gpa, limit + 1, "{\"node\":", "{}", "}");
+    defer gpa.free(too_deep);
+    try testing.expectError(error.SyntaxError, std.json.parseFromSlice(Node, gpa, too_deep, .{}));
+
+    const Value = protobuf.wkt.Value;
+    const values_ok = try nestedJson(gpa, limit - 1, "[", "1", "]");
+    defer gpa.free(values_ok);
+    const parsed_value = try std.json.parseFromSlice(Value, gpa, values_ok, .{});
+    parsed_value.deinit();
+    const values_too_deep = try nestedJson(gpa, limit, "[", "1", "]");
+    defer gpa.free(values_too_deep);
+    try testing.expectError(error.SyntaxError, std.json.parseFromSlice(Value, gpa, values_too_deep, .{}));
+
+    const Struct = protobuf.wkt.Struct;
+    const struct_ok = try nestedJson(gpa, limit, "{\"a\":", "1", "}");
+    defer gpa.free(struct_ok);
+    const parsed_struct = try std.json.parseFromSlice(Struct, gpa, struct_ok, .{});
+    parsed_struct.deinit();
+    const struct_too_deep = try nestedJson(gpa, limit + 1, "{\"a\":", "1", "}");
+    defer gpa.free(struct_too_deep);
+    try testing.expectError(error.SyntaxError, std.json.parseFromSlice(Struct, gpa, struct_too_deep, .{}));
+}
+
+test "malformed input: the input may not end inside a tag" {
+    const gpa = testing.allocator;
+    // Field 1 (optional_int32) = 1, then the first byte of a two-byte tag.
+    var cut: std.Io.Reader = .fixed("\x08\x01\x80");
+    try testing.expectError(error.EndOfStream, proto3.TestAllTypesProto3.decode(&cut, gpa));
+    // The same first byte alone.
+    var alone: std.Io.Reader = .fixed("\x80");
+    try testing.expectError(error.EndOfStream, proto3.TestAllTypesProto3.decode(&alone, gpa));
+    // The end of the input between two fields is the end of the message.
+    var complete: std.Io.Reader = .fixed("\x08\x01");
+    var decoded = try proto3.TestAllTypesProto3.decode(&complete, gpa);
+    defer decoded.deinit(gpa);
+    try testing.expectEqual(1, decoded.optional_int32);
+}

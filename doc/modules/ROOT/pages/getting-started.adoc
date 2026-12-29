@@ -1,0 +1,77 @@
+= Getting started
+
+The code of this page comes from
+https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], a small project
+that is built and run with each change of zig-protobuf. To run it, run `zig build run` in
+`doc/example`.
+
+== Add the library to your project
+
+Add `protobuf` to your `build.zig.zon`:
+
+[source,sh,subs=attributes+]
+----
+zig fetch --save "git+https://github.com/Arwalk/zig-protobuf#{git-ref}"
+----
+
+Then use the `protobuf` module. In the build function of your `build.zig`, add the dependency as
+a module before `b.installArtifact(exe)`:
+
+[source,zig]
+----
+include::example$example/build.zig[tag=dependency,indent=0]
+----
+
+== Generate the code of your messages
+
+The messages are defined in `.proto` files. This one, in `proto/project.proto`, has a map of
+strings:
+
+[source,protobuf]
+----
+include::example$example/proto/project.proto[]
+----
+
+The library generates their Zig code during the build of your project. Import its build functions
+at the top of your `build.zig`:
+
+[source,zig]
+----
+include::example$example/build.zig[tag=gen-proto-import,indent=0]
+----
+
+Then, in the build function, add a `gen-proto` step that generates the code into `src/proto`:
+
+[source,zig]
+----
+include::example$example/build.zig[tag=gen-proto,indent=0]
+----
+
+Run it once, and again each time a `.proto` file changes. By default, it downloads `protoc`, the
+compiler of protocol buffers:
+
+[source,sh]
+----
+zig build gen-proto
+----
+
+The generated file has the name of the package: here `src/proto/example.pb.zig`, which holds a
+`Project` struct for the message. xref:generating-code.adoc[] has the details: the generated code,
+and how to build `protoc` from its sources instead of downloading it.
+
+== Decode and encode a message
+
+This program decodes a message, prints it, encodes it back and prints the bytes. It imports the
+code generated in the previous step:
+
+[source,zig]
+----
+include::example$example/src/main.zig[]
+----
+
+It prints:
+
+[source,text]
+----
+include::example$example/expected_output.txt[]
+----
