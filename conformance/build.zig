@@ -9,9 +9,9 @@ pub fn build(b: *std.Build) void {
     const protobuf_module = zig_protobuf_dep.module("protobuf");
     const protoc_gen_zig = zig_protobuf_dep.artifact("protoc-gen-zig");
 
-    const protoc_source_dep = zig_protobuf_dep.builder.dependency("protoc_source", .{ .target = target, .optimize = optimize });
-    const upstream = protoc_source_dep.builder.dependency("protobuf", .{});
+    const protoc_source_dep = protoc_gen_zig.step.owner.dependency("protoc_source", .{ .target = target, .optimize = optimize });
     const protoc = protoc_source_dep.artifact("protoc");
+    const upstream = protoc.step.owner.dependency("protobuf", .{});
     const runner_artifact = buildRunner(b, target, optimize, protoc_source_dep, upstream);
 
     // Regenerate Zig bindings using source-built protoc.
@@ -77,11 +77,11 @@ pub fn build(b: *std.Build) void {
 fn buildRunner(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     protoc_source_dep: *std.Build.Dependency,
     upstream: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const abseil_dep = protoc_source_dep.builder.dependency("abseil", .{ .target = target, .optimize = optimize });
+    const abseil_dep = protoc_source_dep.artifact("protoc").step.owner.dependency("abseil", .{ .target = target, .optimize = optimize });
     const jsoncpp_dep = b.dependency("jsoncpp", .{ .target = target, .optimize = optimize });
 
     // Generate .pb.cc/.pb.h files needed for conformance_test_runner.

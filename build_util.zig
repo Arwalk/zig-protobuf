@@ -47,28 +47,23 @@ pub fn getProtocBin(b: *std.Build) !?std.Build.LazyPath {
 /// Builds protoc from its sources with the Zig toolchain, for the host, and returns the path of
 /// the executable. Use it as `RunProtocStep.Options.protoc` instead of Google's binary release.
 ///
-/// `b` is the builder of the zig-protobuf dependency. The sources of protoc are only fetched by
-/// a call to this function, so only call it when this protoc is the one in use.
-pub fn protocFromSource(b: *std.Build) std.Build.LazyPath {
+/// `protobuf_dep` is the zig-protobuf dependency. The sources of protoc are only fetched by a call
+/// to this function, so only call it when this protoc is the one in use.
+pub fn protocFromSource(protobuf_dep: *std.Build.Dependency) std.Build.LazyPath {
+    // Only the builder of zig-protobuf itself declares the sources of protoc.
+    const b = protobuf_dep.artifact("protoc-gen-zig").step.owner;
     const host = b.graph.host;
-    const dep = b.dependency("protoc_source", .{ .target = host, .optimize = .ReleaseFast });
+    const dep = b.dependency("protoc_source", .{ .target = host, .optimize = .fast });
     return dep.namedWriteFiles("protoc").getDirectory().path(
         b,
         b.fmt("bin/protoc{s}", .{host.result.exeFileExt()}),
     );
 }
 
-fn dupeLazyPaths(b: *std.Build, paths: []const std.Build.LazyPath) []std.Build.LazyPath {
-    const array = b.allocator.alloc(std.Build.LazyPath, paths.len) catch @panic("OOM");
-    for (array, paths) |*dest, source|
-        dest.* = source.dupe(b.graph);
-    return array;
-}
-
 pub const RunProtocStep = struct {
     step: *std.Build.Step,
-    source_files: []std.Build.LazyPath,
-    include_directories: []std.Build.LazyPath,
+    source_files: []const std.Build.LazyPath,
+    include_directories: []const std.Build.LazyPath,
     destination_directory: std.Build.LazyPath,
     generator: *std.Build.Step.Compile,
     protoc_run: *std.Build.Step.Run,
@@ -133,9 +128,9 @@ pub const RunProtocStep = struct {
         const self: *RunProtocStep = owner.allocator.create(RunProtocStep) catch @panic("OOM");
         self.* = .{
             .step = &fmt_step.step,
-            .source_files = dupeLazyPaths(owner, options.source_files),
-            .include_directories = dupeLazyPaths(owner, options.include_directories),
-            .destination_directory = options.destination_directory.dupe(owner.graph),
+            .source_files = std.Build.LazyPath.dupeList(options.source_files, owner.graph),
+            .include_directories = std.Build.LazyPath.dupeList(options.include_directories, owner.graph),
+            .destination_directory = options.destination_directory.dupe(owner.graph.arena),
             .generator = generator,
             .protoc_run = protoc_run,
             .fmt_step = fmt_step,
@@ -212,7 +207,7 @@ pub const RunProtocStep = struct {
 
 pub const GenOptions = struct {
     target: std.Build.ResolvedTarget,
-    optimize: ?std.builtin.Optimize = null,
+    optimize: ?std.lang.Optimize = null,
 };
 
 pub fn buildGenerator(b: *std.Build, opt: GenOptions) *std.Build.Step.Compile {

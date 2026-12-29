@@ -35,23 +35,23 @@ const GenerationContext = struct {
     res: plugin.CodeGeneratorResponse,
 
     /// map of known packages
-    known_packages: std.StringHashMap(FullName),
+    known_packages: std.hash_map.String(FullName),
 
     /// map of "package.fully.qualified.names" to output string lines
-    fqn_lines: std.StringHashMap(std.ArrayList([]const u8)),
+    fqn_lines: std.hash_map.String(std.ArrayList([]const u8)),
 
     /// map of package names to the references of the extensions they declare
-    package_extensions: std.StringHashMap(std.ArrayList([]const u8)),
+    package_extensions: std.hash_map.String(std.ArrayList([]const u8)),
 
     /// map of package names to the entries of their `_file_options` declaration
-    package_file_options: std.StringHashMap(std.ArrayList([]const u8)),
+    package_file_options: std.hash_map.String(std.ArrayList([]const u8)),
 
     /// map of ".package.fully.qualified.Name" to every message in the request
-    messages: std.StringHashMap(descriptor.DescriptorProto),
+    messages: std.hash_map.String(descriptor.DescriptorProto),
     /// map of ".package.fully.qualified.Name" to every enum in the request
-    enums: std.StringHashMap(descriptor.EnumDescriptorProto),
+    enums: std.hash_map.String(descriptor.EnumDescriptorProto),
     /// map of "<extendee fqn>#<field number>" to every extension in the request
-    extensions: std.StringHashMap(ExtensionInfo),
+    extensions: std.hash_map.String(ExtensionInfo),
     preserve_unknown_fields: bool,
     /// Accept the in-development `edition = "UNSTABLE"`, whose features may
     /// change in any protobuf release. protoc also needs `--experimental_editions`.
@@ -117,13 +117,13 @@ const GenerationContext = struct {
         var ctx: GenerationContext = .{
             .req = request,
             .res = .{},
-            .known_packages = .init(allocator),
-            .fqn_lines = .init(allocator),
-            .package_extensions = .init(allocator),
-            .package_file_options = .init(allocator),
-            .messages = .init(allocator),
-            .enums = .init(allocator),
-            .extensions = .init(allocator),
+            .known_packages = .empty,
+            .fqn_lines = .empty,
+            .package_extensions = .empty,
+            .package_file_options = .empty,
+            .messages = .empty,
+            .enums = .empty,
+            .extensions = .empty,
             .preserve_unknown_fields = false,
             .experimental_editions = false,
         };
@@ -186,7 +186,7 @@ const GenerationContext = struct {
             const t: descriptor.FileDescriptorProto = file;
 
             if (t.package) |package| {
-                try self.known_packages.put(package, FullName{ .buf = package });
+                try self.known_packages.put(allocator, package, FullName{ .buf = package });
             } else {
                 self.res.@"error" = try std.fmt.allocPrint(
                     allocator,
@@ -272,7 +272,7 @@ const GenerationContext = struct {
     ) !void {
         for (messages.items) |m| {
             const name = try std.mem.concat(allocator, u8, &.{ prefix, ".", m.name.? });
-            try self.messages.put(name, m);
+            try self.messages.put(allocator, name, m);
             try self.indexMessages(allocator, name, m.nested_type);
             try self.indexEnums(allocator, name, m.enum_type);
             try self.indexExtensions(allocator, name, m.extension);
@@ -295,7 +295,7 @@ const GenerationContext = struct {
     ) !void {
         for (extensions.items) |ext| {
             const key = try std.fmt.allocPrint(allocator, "{s}#{?d}", .{ ext.extendee.?, ext.number });
-            try self.extensions.put(key, .{
+            try self.extensions.put(allocator, key, .{
                 .field = ext,
                 .full_name = try std.mem.concat(allocator, u8, &.{ prefix[1..], ".", ext.name.? }),
             });
@@ -312,7 +312,7 @@ const GenerationContext = struct {
     ) !void {
         for (enums.items) |e| {
             const name = try std.mem.concat(allocator, u8, &.{ prefix, ".", e.name.? });
-            try self.enums.put(name, e);
+            try self.enums.put(allocator, name, e);
         }
     }
 
@@ -337,7 +337,7 @@ const GenerationContext = struct {
     }
 
     fn getOutputLines(self: *GenerationContext, io: std.Io, allocator: std.mem.Allocator, name: FullName) !*std.ArrayList([]const u8) {
-        const entry = try self.fqn_lines.getOrPut(name.buf);
+        const entry = try self.fqn_lines.getOrPut(allocator, name.buf);
 
         if (!entry.found_existing) {
             var lines: std.ArrayList([]const u8) = .empty;
@@ -353,7 +353,7 @@ const GenerationContext = struct {
             , .{name.buf}));
 
             // collect all imports from all files sharing the same package
-            var importedPackages: std.StringHashMap(bool) = .init(allocator);
+            var importedPackages: std.hash_map.String(bool) = .empty;
 
             for (self.req.proto_file.items) |file| {
                 if (name.eqlString(file.package.?)) {
@@ -369,7 +369,7 @@ const GenerationContext = struct {
                                     }
                                 }
 
-                                try importedPackages.put(item.package.?, is_public_dep);
+                                try importedPackages.put(allocator, item.package.?, is_public_dep);
                             }
                         }
                     }
@@ -681,7 +681,7 @@ const GenerationContext = struct {
         if (std.mem.eql(u8, dep_name, fqn.buf) or isAncestorFqn(dep_name, fqn.buf)) return true;
 
         // The messages held inline from `type_name`, each searched once.
-        var reached: std.StringHashMapUnmanaged(void) = .empty;
+        var reached: std.hash_map.String(void) = .empty;
         defer reached.deinit(allocator);
         var pending: std.ArrayList([]const u8) = .empty;
         defer pending.deinit(allocator);
@@ -1749,7 +1749,7 @@ const GenerationContext = struct {
     /// its package.
     fn recordFileOptions(self: *GenerationContext, allocator: std.mem.Allocator, file: descriptor.FileDescriptorProto) !void {
         const encoded = try self.encodeOptions(allocator, file, file.options) orelse return;
-        const entry = try self.package_file_options.getOrPut(file.package.?);
+        const entry = try self.package_file_options.getOrPut(allocator, file.package.?);
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.append(allocator, try std.fmt.allocPrint(
             allocator,
@@ -1859,7 +1859,7 @@ const GenerationContext = struct {
                 try std.fmt.allocPrint(allocator, "{f}", .{std.zig.fmtId(ext.name.?)})
             else
                 try std.fmt.allocPrint(allocator, "{s}.{f}", .{ scope_fqn.buf[package.len + 1 ..], std.zig.fmtId(ext.name.?) });
-            const entry = try self.package_extensions.getOrPut(package);
+            const entry = try self.package_extensions.getOrPut(allocator, package);
             if (!entry.found_existing) entry.value_ptr.* = .empty;
             try entry.value_ptr.append(allocator, reference);
         }

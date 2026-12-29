@@ -436,7 +436,8 @@ pub fn build(b: *std.Build) !void {
 
     const gen_proto = b.step("gen-proto", "generates zig files from protocol buffer definitions");
 
-    const protoc_step = protobuf.RunProtocStep.create(protobuf_dep.builder, target, .{
+    const protoc_step = protobuf.RunProtocStep.create(b, target, .{
+        .generator = protobuf_dep.artifact("protoc-gen-zig"),
         // out directory for the generated zig files
         .destination_directory = b.path("src/proto"),
         // Optional LazyPath to `protoc`. If null, zig-protobuf will download Google's release of
@@ -451,7 +452,7 @@ pub fn build(b: *std.Build) !void {
         .preserve_unknown_fields = false,
     });
 
-    gen_proto.dependOn(&protoc_step.step);
+    gen_proto.dependOn(protoc_step.step);
 }
 ```
 
@@ -461,9 +462,10 @@ If you do not want a binary downloaded into your build, `protocFromSource` build
 sources, with nothing but the Zig toolchain:
 
 ```zig
-    const protoc_step = protobuf.RunProtocStep.create(protobuf_dep.builder, target, .{
+    const protoc_step = protobuf.RunProtocStep.create(b, target, .{
+        .generator = protobuf_dep.artifact("protoc-gen-zig"),
         .destination_directory = b.path("src/proto"),
-        .protoc = protobuf.protocFromSource(protobuf_dep.builder),
+        .protoc = protobuf.protocFromSource(protobuf_dep),
         .source_files = &.{
             b.path("protocol/all.proto"),
         },
@@ -483,7 +485,7 @@ release is then not downloaded. To make it a choice in your project, only call i
 ```zig
     const from_source = b.option(bool, "protoc-from-source", "Build protoc from source") orelse false;
     ...
-        .protoc = if (from_source) protobuf.protocFromSource(protobuf_dep.builder) else null,
+        .protoc = if (from_source) protobuf.protocFromSource(protobuf_dep) else null,
 ```
 
 ## Service Code Generation

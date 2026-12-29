@@ -14,7 +14,7 @@ pub fn build(b: *std.Build) void {
     const generate = protobuf.RunProtocStep.create(b, target, .{
         .destination_directory = b.path(".generated"),
         .generator = protobuf_dep.artifact("protoc-gen-zig"),
-        .protoc = protobuf.protocFromSource(protobuf_dep.builder),
+        .protoc = protobuf.protocFromSource(protobuf_dep),
         .source_files = &.{b.path("protos/event.proto")},
         .include_directories = &.{b.path("protos")},
     });

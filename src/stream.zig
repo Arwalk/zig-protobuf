@@ -334,7 +334,7 @@ fn EventUnion(comptime T: type) type {
     const name_arr: [count][]const u8 = names[0..count].*;
     const type_arr: [count]type = types[0..count].*;
     const TagEnum = @Enum(IntTag, .exhaustive, &name_arr, &std.simd.iota(IntTag, count));
-    const attrs: [count]std.builtin.Type.Union.FieldAttributes = @splat(.{});
+    const attrs: [count]std.lang.Type.Union.FieldAttributes = @splat(.{});
     return @Union(.auto, TagEnum, &name_arr, &type_arr, &attrs);
 }
 

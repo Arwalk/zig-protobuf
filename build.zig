@@ -59,7 +59,7 @@ pub fn build(b: *std.Build) !void {
 
     // All that follows is for the development of this project, and it needs protoc. A project
     // that depends on this one chooses its own protoc, or none, so it must not download it here.
-    if (b.dep_prefix.len != 0) return;
+    if (b.package.dep_prefix.len != 0) return;
 
     const test_step = b.step("test", "Run library tests");
 
