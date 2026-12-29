@@ -12,3 +12,7 @@ message Hello {
     uint32 version = 2;
     Limits limits = 3;
 }
+
+message Ports {
+    repeated uint32 ports = 1;
+}

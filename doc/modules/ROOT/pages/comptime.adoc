@@ -6,7 +6,8 @@ changes, or a configuration that the build embeds.
 
 The samples of this page are in `samples/comptime.zig` in
 https://github.com/Arwalk/zig-protobuf/tree/{git-ref}/doc/example[doc/example], and
-`zig build test` checks their results there. They use the messages of `samples/protos/comptime.proto`:
+`zig build test` checks their results there. It also checks that the samples of `samples/errors`,
+which this page shows as errors, do not compile. They use the messages of `samples/protos/comptime.proto`:
 
 [source,protobuf]
 ----
@@ -53,7 +54,14 @@ include::example$example/samples/comptime.zig[tag=decode,indent=0]
 
 A decoded string points into the memory of the allocator. At compile time, this memory only exists in
 the block that decodes: Zig refuses a constant that points to it ("global variable contains reference
-to comptime var"). Thus, return a copy of the bytes, not the message:
+to comptime var"). Thus, this does not compile:
+
+[source,zig]
+----
+include::example$example/samples/errors/comptime_string.zig[tag=error,indent=0]
+----
+
+Return a copy of the bytes, not the message:
 
 [source,zig]
 ----
@@ -63,4 +71,10 @@ include::example$example/samples/comptime.zig[tag=strings,indent=0]
 == Limits
 
 `std.heap.FixedBufferAllocator` cannot align memory at compile time. Thus, decoding fails to compile
-when it allocates memory that needs an alignment, such as the list of a `repeated uint32` field.
+when it allocates memory that needs an alignment ("unable to evaluate comptime expression"), such as
+the list of a `repeated uint32` field:
+
+[source,zig]
+----
+include::example$example/samples/errors/comptime_list.zig[tag=error,indent=0]
+----
