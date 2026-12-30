@@ -20,8 +20,7 @@ antora:
 content:
   sources:
   - url: ../..
-    # Add zig-master once its CI builds and runs the code that its documentation shows.
-    branches: [master]
+    branches: [master, zig-master]
     tags: v*
     start_path: doc
     version:
