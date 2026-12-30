@@ -95,6 +95,32 @@ pub fn build(b: *std.Build) void {
         sample.root_module.addImport("protobuf", protobuf_dep.module("protobuf"));
         test_step.dependOn(&b.addRunArtifact(sample).step);
     }
+
+    // The samples that must not compile, with a part of their error: they check the limits that the
+    // documentation states. If one compiles, its limit is gone: update its page.
+    const comptime_sample = b.createModule(.{
+        .root_source_file = b.path("samples/generated/comptime_sample.pb.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    comptime_sample.addImport("protobuf", protobuf_dep.module("protobuf"));
+    const sample_errors = [_]struct { []const u8, []const u8 }{
+        .{ "comptime_string", "global variable contains reference to comptime var" },
+        .{ "comptime_list", "unable to evaluate comptime expression" },
+    };
+    for (sample_errors) |case| {
+        const object = b.addObject(.{
+            .name = b.fmt("error_{s}", .{case[0]}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(b.fmt("samples/errors/{s}.zig", .{case[0]})),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        object.root_module.addImport("comptime_sample", comptime_sample);
+        object.expect_errors = .{ .contains = case[1] };
+        test_step.dependOn(&object.step);
+    }
 }
 
 /// The files of `dir` whose names end with `extension`, sorted.

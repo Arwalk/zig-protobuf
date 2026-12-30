@@ -217,6 +217,9 @@ A code block of a page only includes code from a source that CI builds and runs,
 except for shell commands (`sh`, `shell`, `console`). To show a new source, add it to the
 collector in `doc/antora.yml`.
 
+A sample that must not compile goes in `doc/example/samples/errors`, with a part of its error in
+`sample_errors` of `doc/example/build.zig`: `zig build test` there fails if it compiles.
+
 ### API reference
 
 Each version of the site has the API reference of its code, which `doc/site/api-docs.js` builds
